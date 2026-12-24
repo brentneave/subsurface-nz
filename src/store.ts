@@ -1,0 +1,33 @@
+import { create } from 'zustand'
+import type { SectionId, SectionState } from './geo'
+import type { Terrain } from './data'
+import { LAYERS } from './catalog'
+
+export type Panel = 'layers' | 'section' | 'legend' | 'view' | null
+export interface LayerState { on: boolean; opacity: number; depth: number }
+interface S {
+  theme: 'dark' | 'light'; ve: number; depth: number; cut: boolean
+  layers: Record<string, LayerState>
+  sections: Record<SectionId, SectionState>
+  profile: SectionId | null; drawing: boolean
+  panel: Panel; info: { id: string; reading?: string } | null
+  terrain: Terrain | null; busy: Record<string, string>
+  fly: { e: number; n: number; size: number; depth: number; k: number } | null
+  set: (p: Partial<S>) => void
+  layer: (id: string, p: Partial<LayerState>) => void
+  section: (id: SectionId, p: Partial<SectionState>) => void
+  status: (id: string, m: string | null) => void
+}
+const saved = (() => { try { return localStorage.getItem('theme') } catch { return null } })()
+export const useStore = create<S>(set => ({
+  theme: saved === 'light' ? 'light' : 'dark', ve: 10, depth: 40, cut: true,
+  layers: Object.fromEntries(LAYERS.map(l => [l.id, { on: l.on, opacity: l.opacity, depth: l.sliceDepth ?? 0 }])),
+  sections: {
+    ew: { on: true, pos: 5650, pts: [] }, ns: { on: false, pos: 1780, pts: [] }, line: { on: false, pos: 0, pts: [] },
+  },
+  profile: null, drawing: false, panel: null, info: null, terrain: null, busy: {}, fly: null,
+  set: p => set(p),
+  layer: (id, p) => set(s => ({ layers: { ...s.layers, [id]: { ...s.layers[id], ...p } } })),
+  section: (id, p) => set(s => ({ sections: { ...s.sections, [id]: { ...s.sections[id], ...p } } })),
+  status: (id, m) => set(s => { const b = { ...s.busy }; if (m) b[id] = m; else delete b[id]; return { busy: b } }),
+}))

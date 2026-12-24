@@ -1,0 +1,6 @@
+node_modules
+dist
+raw
+*.tsbuildinfo
+__pycache__
+shots

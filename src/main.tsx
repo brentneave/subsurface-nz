@@ -1,0 +1,6 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import '@radix-ui/themes/styles.css'
+import './app.css'
+import { App } from './ui/App'
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
