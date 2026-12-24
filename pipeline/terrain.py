@@ -66,13 +66,17 @@ def main():
     H = map_coordinates(smooth, [Y - y0 * 256 - .5, X - x0 * 256 - .5], order=1, mode="nearest")
     k = COARSE // FINE
     C = gaussian_filter(H, k / 3)[::k, ::k]
-    total = write_bin("terrain/coarse.bin.gz", np.round(C).astype(np.int16))
-    total += write_bin("terrain/mid.bin.gz", np.round(gaussian_filter(H, .7)[::2, ::2]).astype(np.int16))
+    total = write_bin("terrain/coarse.bin", np.round(C).astype(np.int16))
+    total += write_bin("terrain/mid.bin", np.round(gaussian_filter(H, .7)[::2, ::2]).astype(np.int16))
     m = TILE // FINE
-    for j in range((N1 - N0) // TILE):
-        for i in range((E1 - E0) // TILE):
-            total += write_bin(f"terrain/{i}_{j}.bin.gz",
-                               np.round(H[j*m:(j+1)*m+1, i*m:(i+1)*m+1]).astype(np.int16))
+    nt, mt, g = (E1 - E0) // TILE, (N1 - N0) // TILE, 4          # 4 x 4 tiles per file
+    for q in range(0, mt, g):
+        for p in range(0, nt, g):
+            pack = np.zeros((g, g, m + 1, m + 1), np.int16)
+            for j in range(q, min(q + g, mt)):
+                for i in range(p, min(p + g, nt)):
+                    pack[j - q, i - p] = np.round(H[j*m:(j+1)*m+1, i*m:(i+1)*m+1])
+            total += write_bin(f"terrain/fine_{p//g}_{q//g}.bin", pack)
     write_json("terrain/meta.json", dict(e0=E0, n0=N0, e1=E1, n1=N1, coarse=COARSE, mid=2*FINE, fine=FINE, tile=TILE,
                nx=C.shape[1], ny=C.shape[0], min=float(H.min()), max=float(H.max())))
     print("range", H.min(), H.max(), "bytes", total)
