@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
-import { heightTexture, loadCoarse, loadMid, loadTile, type Grid } from '../data'
-import { toX, toZ, E0, N0 } from '../geo'
+import { heightTexture, loadCoarse, loadMid, loadTile, TILES, type Grid } from '../data'
+import { BOUNDS, toX, toZ, E0, N0 } from '../geo'
 import { useStore } from '../store'
 
 const vert = /* glsl */`
@@ -15,8 +15,8 @@ uniform vec3 uSea, uDeep, uLand, uHigh, uCoast;
 varying vec2 vUv; varying vec3 vMap;
 void main(){
   if (uBase > .5) {
-    vec2 t = (vec2(vMap.x + ${E0.toFixed(1)}, ${N0.toFixed(1)} - vMap.z) - vec2(1000., 4700.)) / 100.;
-    if (texelFetch(uMask, ivec2(clamp(t, vec2(0.), vec2(12., 15.))), 0).r > .5) discard;
+    vec2 t = (vec2(vMap.x + ${E0.toFixed(1)}, ${N0.toFixed(1)} - vMap.z) - vec2(${BOUNDS.e0}., ${BOUNDS.n0}.)) / 100.;
+    if (texelFetch(uMask, ivec2(clamp(t, vec2(0.), vec2(${TILES.nx - 1}., ${TILES.ny - 1}.))), 0).r > .5) discard;
   }
   vec2 p = 1. / uN, uv = (vUv * (uN - 1.) + .5) / uN;
   float h = texture2D(uH, uv).r;
@@ -58,7 +58,7 @@ function patch(g: Grid, stride: number, coarse?: Grid) {
   return geo
 }
 
-const mask = new THREE.DataTexture(new Uint8Array(13 * 16), 13, 16, THREE.RedFormat)
+const mask = new THREE.DataTexture(new Uint8Array(TILES.nx * TILES.ny), TILES.nx, TILES.ny, THREE.RedFormat)
 mask.unpackAlignment = 1
 
 function Patch({ geo, grid, isBase }: { geo: THREE.BufferGeometry; grid: Grid; isBase: boolean }) {
@@ -109,9 +109,9 @@ export function Terrain() {
     if (!t) return
     const d = camera.position.distanceTo(t), keys: string[] = []
     if (d < 420) {
-      const r = Math.min(150, Math.max(40, d * 0.55)), e = t.x + E0 - 1000, n = N0 - t.z - 4700
+      const r = Math.min(150, Math.max(40, d * 0.55)), e = t.x + E0 - BOUNDS.e0, n = N0 - t.z - BOUNDS.n0
       for (let j = Math.floor((n - r) / 100); j <= Math.floor((n + r) / 100); j++) for (let i = Math.floor((e - r) / 100); i <= Math.floor((e + r) / 100); i++)
-        if (i >= 0 && i < 13 && j >= 0 && j < 16) keys.push(`${i}_${j}`)
+        if (i >= 0 && i < TILES.nx && j >= 0 && j < TILES.ny) keys.push(`${i}_${j}`)
     }
     const k = keys.join()
     if (k === want.current) return
@@ -126,7 +126,7 @@ export function Terrain() {
         for (const r of rs) if (r.status === 'fulfilled') { const [key, grid] = r.value; next[key] = old[key] ?? { grid, geo: patch(grid, 1, coarse) } }
         for (const key in old) if (!next[key]) old[key].geo.dispose()
         const m = mask.image.data as Uint8Array; m.fill(0)
-        for (const key in next) { const [i, j] = key.split('_').map(Number); m[j * 13 + i] = 255 }
+        for (const key in next) { const [i, j] = key.split('_').map(Number); m[j * TILES.nx + i] = 255 }
         mask.needsUpdate = true
         return next
       })

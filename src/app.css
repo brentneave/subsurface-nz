@@ -1,5 +1,6 @@
 html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
-.radix-themes { --default-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; height: 100%; position: relative; overflow: hidden; }
+.radix-themes { --default-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#root > .radix-themes { height: 100%; position: relative; overflow: hidden; }
 .stage { position: absolute; inset: 0; }
 .stage canvas { touch-action: none; display: block; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -16,15 +17,16 @@ html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
 .nav { display: none; }
 .row { padding: 10px 0; border-top: 1px solid var(--gray-a4); }
 .group + .group { margin-top: 18px; }
-.ramp { height: 10px; border-radius: 3px; border: 1px solid var(--gray-a5); }
+.ramp { background-origin: border-box !important; height: 10px; border-radius: 3px; border: 1px solid var(--gray-a5); }
 .profile canvas { display: block; width: 100%; touch-action: none; }
 .facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px 16px; margin: 0; }
 .facts dt { color: var(--gray-11); } .facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (min-width: 768px) {
   .left { top: 60px; left: 16px; width: 320px; max-height: calc(100% - 76px); }
-  .right { top: 60px; right: 16px; width: 250px; max-height: 50%; }
+  .right { top: 60px; right: 16px; width: 250px; max-height: calc(100% - 110px); }
+  .right.short { max-height: calc(100% - 420px); }
   .profile { bottom: 16px; left: 352px; right: 16px; }
-  .ve { bottom: 16px; right: 20px; } .ve.up { bottom: 320px; }
+  .ve { bottom: 16px; right: 20px; } .ve.up { bottom: 336px; }
 }
 @media (max-width: 767px) {
   .nav { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--color-panel-solid); border-top: 1px solid var(--gray-a5); padding-bottom: env(safe-area-inset-bottom); }
@@ -34,3 +36,5 @@ html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
   .ve { left: 16px; top: 46px; }
   .facts { grid-template-columns: 1fr; gap: 2px; } .facts dd { margin-bottom: 10px; }
 }
+.legend + .legend { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--gray-a4); }
+.swatch { width: 14px; height: 14px; border-radius: 3px; flex: none; border: 1px solid var(--gray-a5); }

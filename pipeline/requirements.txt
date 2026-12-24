@@ -3,3 +3,10 @@ scipy
 pyproj
 pillow
 cmcrameri
+tifffile
+imagecodecs
+openpyxl
+numba
+pyfqmr
+trimesh
+rtree

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Dialog, Flex, Heading, IconButton, Link, SegmentedControl, Slider, Switch, Text, Theme, Tooltip } from '@radix-ui/themes'
-import { BarChartIcon, Cross2Icon, InfoCircledIcon, LayersIcon, MixerHorizontalIcon, MoonIcon, Pencil1Icon, RulerSquareIcon, SunIcon } from '@radix-ui/react-icons'
-import { LAYERS, layerById } from '../catalog'
-import { SECTION_NAMES, type SectionId } from '../geo'
+import { BarChartIcon, Cross2Icon, InfoCircledIcon, LayersIcon, MixerHorizontalIcon, MoonIcon, Pencil1Icon, RulerSquareIcon, SunIcon, TargetIcon } from '@radix-ui/react-icons'
+import { isVisible, LAYERS, layerById, type Layer } from '../catalog'
+import { BOUNDS, SECTION_NAMES, type SectionId } from '../geo'
 import { useStore, type Panel } from '../store'
 import { Scene } from '../scene/Scene'
 import { LabelHost } from '../scene/Labels'
@@ -19,6 +19,15 @@ function Row({ label, value, children }: { label: string; value: string; childre
   return <div style={{ padding: '8px 0' }}><Flex justify="between" mb="2"><Text size="2">{label}</Text><Text size="2" color="gray">{value}</Text></Flex>{children}</div>
 }
 
+/** Move the view to a dataset and put the sections through it. */
+function zoomTo(l: Layer) {
+  const { set, section, layer, sections } = useStore.getState(), h = l.home!
+  layer(l.id, { on: true }); section('ew', { on: true, pos: h.n })
+  if (l.local || sections.ns.on) section('ns', { on: true, pos: h.e })
+  if (l.local) layer('cfm', { opacity: 0.2 })   // keep regional faults from hiding a small block
+  set({ ve: h.ve, depth: h.depth, fly: { ...h }, panel: null })
+}
+
 function LayersPanel() {
   const st = useStore(), groups = [...new Set(LAYERS.map(l => l.group))]
   return <>{groups.map(g => <div className="group" key={g}>
@@ -29,29 +38,36 @@ function LayersPanel() {
         <Flex align="center" gap="3">
           <Switch size="2" checked={s.on} onCheckedChange={on => st.layer(l.id, { on })} aria-label={`Show ${l.name}`} />
           <Text size="2" style={{ flex: 1 }}>{l.name}</Text>
+          {l.home && <IconButton variant="ghost" color="gray" size="3" aria-label={`Zoom to ${l.name}`} onClick={() => zoomTo(l)}><TargetIcon /></IconButton>}
           <IconButton variant="ghost" color="gray" size="3" aria-label={`About ${l.name}`} onClick={() => st.set({ info: { id: l.id } })}><InfoCircledIcon /></IconButton>
         </Flex>
+        {l.local && s.on && !isVisible(l, true, st.win.r) && <Text size="1" color="gray" as="div" mt="2">Appears when you zoom in</Text>}
         {st.busy[l.id] && <Text size="1" color="gray" as="div" mt="2">{st.busy[l.id]}</Text>}
         {s.on && <Row label="Opacity" value={`${Math.round(s.opacity * 100)}%`}><Slider size="1" aria-label={`${l.name} opacity`} min={5} max={100} value={[s.opacity * 100]} onValueChange={([v]) => st.layer(l.id, { opacity: v / 100 })} /></Row>}
+        {s.on && l.slice != null && <>
+          <Flex align="center" justify="between" mt="2"><Text size="2">Horizontal slice</Text><Switch size="1" aria-label={`${l.name} horizontal slice`} checked={s.slice} onCheckedChange={slice => st.layer(l.id, { slice })} /></Flex>
+          {s.slice && <Row label="Slice depth" value={`${s.depth} km`}><Slider size="1" aria-label={`${l.name} slice depth`} min={1} max={150} value={[s.depth]} onValueChange={([depth]) => st.layer(l.id, { depth })} /></Row>}</>}
       </div>
     })}
   </div>)}</>
 }
 
+const DEPTHS = [0.5, 0.8, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 250, 300, 370]
 function SectionPanel() {
-  const st = useStore(), s = st.sections, axis = (id: 'ew' | 'ns', min: number, max: number, name: string) => <div className="row">
+  const st = useStore(), s = st.sections, w = st.win, axis = (id: 'ew' | 'ns', name: string) => <div className="row">
     <Flex align="center" justify="between"><Text size="2">{SECTION_NAMES[id]}</Text><Switch size="2" aria-label={`${SECTION_NAMES[id]} section`} checked={s[id].on} onCheckedChange={on => { st.section(id, { on }); if (!on && st.profile === id) st.set({ profile: null }) }} /></Flex>
-    {s[id].on && <Row label={name} value={`${s[id].pos} km NZTM`}><Slider size="1" aria-label={name} min={min} max={max} step={1} value={[s[id].pos]} onValueChange={([pos]) => st.section(id, { pos })} /></Row>}
+    {s[id].on && <Row label={name} value={`${s[id].pos} km NZTM`}><Slider size="1" aria-label={name} min={Math.max(id === 'ew' ? BOUNDS.n0 : BOUNDS.e0, (id === 'ew' ? w.n : w.e) - w.r)} max={Math.min(id === 'ew' ? BOUNDS.n1 : BOUNDS.e1, (id === 'ew' ? w.n : w.e) + w.r)} step={w.r > 200 ? 1 : 0.1} value={[s[id].pos]} onValueChange={([pos]) => st.section(id, { pos })} /></Row>}
   </div>
   const open = (Object.keys(s) as SectionId[]).filter(k => s[k].on)
   return <>
     <Text size="2" color="gray" as="p" mt="0" mb="3">Drag the round grip on the map, or use the sliders.</Text>
-    {axis('ew', 4700, 6300, 'Northing')}
-    {axis('ns', 1000, 2300, 'Easting')}
+    {axis('ew', 'Northing')}
+    {axis('ns', 'Easting')}
     <div className="row"><Flex align="center" justify="between"><Text size="2">Drawn line</Text>
       <Flex gap="2">{s.line.on && <Button size="2" variant="soft" color="gray" onClick={() => { st.section('line', { on: false, pts: [] }); if (st.profile === 'line') st.set({ profile: null }) }}>Remove</Button>}
         <Button size="2" variant="soft" color="gray" onClick={() => st.set({ drawing: true, panel: null })}><Pencil1Icon />{s.line.on ? 'Redraw' : 'Draw'}</Button></Flex></Flex></div>
-    <div className="row"><Row label="Depth of sections" value={`${st.depth} km`}><Slider size="1" aria-label="Depth of sections" min={2} max={150} value={[st.depth]} onValueChange={([depth]) => st.set({ depth })} /></Row></div>
+    <div className="row"><Row label="Depth of sections" value={`${st.depth} km`}><Slider size="1" aria-label="Depth of sections" min={0} max={DEPTHS.length - 1} value={[DEPTHS.findIndex(d => d >= st.depth)]} onValueChange={([i]) => st.set({ depth: DEPTHS[i] })} /></Row>
+      <Flex align="center" justify="between" mt="2"><Text size="2">Cut away in front</Text><Switch size="2" aria-label="Cut away in front of sections" checked={st.cut} onCheckedChange={cut => st.set({ cut })} /></Flex></div>
     {open.length > 0 && <div className="row"><Text size="2" as="div" mb="2">Open as a flat profile</Text><Flex gap="2" wrap="wrap">{open.map(id => <Button key={id} size="2" variant={st.profile === id ? 'solid' : 'soft'} color="gray" highContrast={st.profile === id} onClick={() => st.set({ profile: st.profile === id ? null : id, panel: null })}>{SECTION_NAMES[id]}</Button>)}</Flex></div>}
   </>
 }
@@ -96,7 +112,7 @@ export function App() {
         <SegmentedControl.Item value="layers">Layers</SegmentedControl.Item><SegmentedControl.Item value="section">Sections</SegmentedControl.Item></SegmentedControl.Root></div>
         <div className="body">{tab === 'layers' ? <LayersPanel /> : <SectionPanel />}</div>
         <div style={{ padding: '4px 16px 10px', borderTop: '1px solid var(--gray-a4)' }}><ViewPanel /></div></section>
-      <Box cls="right" title="Legend"><Legend /></Box></>}
+      <Box cls={`right ${profile ? 'short' : ''}`} title="Legend"><Legend /></Box></>}
     {phone && <>
       {st.panel && <Box cls="sheet" title={nav.find(n => n[0] === st.panel)![1]} onClose={() => st.set({ panel: null })}>{{ layers: <LayersPanel />, section: <SectionPanel />, legend: <Legend />, view: <ViewPanel /> }[st.panel]}</Box>}
       <nav className="nav">{nav.map(([id, t, icon]) => <button key={id} aria-pressed={st.panel === id} onClick={() => go(id)}>{icon}{t}</button>)}</nav></>}

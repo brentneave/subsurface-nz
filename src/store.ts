@@ -1,18 +1,18 @@
 import { create } from 'zustand'
-import type { SectionId, SectionState } from './geo'
+import type { SectionId, SectionState, Win } from './geo'
 import type { Terrain } from './data'
 import { LAYERS } from './catalog'
 
 export type Panel = 'layers' | 'section' | 'legend' | 'view' | null
-export interface LayerState { on: boolean; opacity: number; depth: number }
+export interface LayerState { on: boolean; opacity: number; depth: number; slice: boolean }
 interface S {
-  theme: 'dark' | 'light'; ve: number; depth: number; cut: boolean
+  theme: 'dark' | 'light'; ve: number; depth: number; cut: boolean; win: Win
   layers: Record<string, LayerState>
   sections: Record<SectionId, SectionState>
   profile: SectionId | null; drawing: boolean
   panel: Panel; info: { id: string; reading?: string } | null
   terrain: Terrain | null; busy: Record<string, string>
-  fly: { e: number; n: number; size: number; depth: number; k: number } | null
+  fly: { e: number; n: number; size: number; depth: number; ve: number } | null
   set: (p: Partial<S>) => void
   layer: (id: string, p: Partial<LayerState>) => void
   section: (id: SectionId, p: Partial<SectionState>) => void
@@ -20,10 +20,10 @@ interface S {
 }
 const saved = (() => { try { return localStorage.getItem('theme') } catch { return null } })()
 export const useStore = create<S>(set => ({
-  theme: saved === 'light' ? 'light' : 'dark', ve: 10, depth: 40, cut: true,
-  layers: Object.fromEntries(LAYERS.map(l => [l.id, { on: l.on, opacity: l.opacity, depth: l.sliceDepth ?? 0 }])),
+  theme: saved === 'light' ? 'light' : 'dark', ve: 4, depth: 100, cut: true, win: { e: 1650, n: 5350, r: 1000 },
+  layers: Object.fromEntries(LAYERS.map(l => [l.id, { on: l.on, opacity: l.opacity, depth: l.slice ?? 0, slice: l.slice != null }])),
   sections: {
-    ew: { on: true, pos: 5650, pts: [] }, ns: { on: false, pos: 1780, pts: [] }, line: { on: false, pos: 0, pts: [] },
+    ew: { on: true, pos: 5180, pts: [] }, ns: { on: false, pos: 1780, pts: [] }, line: { on: false, pos: 0, pts: [] },
   },
   profile: null, drawing: false, panel: null, info: null, terrain: null, busy: {}, fly: null,
   set: p => set(p),

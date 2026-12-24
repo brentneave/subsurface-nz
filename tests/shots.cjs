@@ -4,29 +4,53 @@ const out = process.argv[2] || 'shots', url = process.env.URL || 'http://localho
 require('fs').mkdirSync(out, { recursive: true })
 const wait = p => p.waitForTimeout(+process.env.SETTLE || 2500)
 async function run(b, name, opts, steps) {
-  const c = await b.newContext({ ...opts, colorScheme: 'dark' }), p = await c.newPage(), errs = []; p.setDefaultTimeout(8000)
+  const c = await b.newContext({ ...opts, colorScheme: 'dark' }), p = await c.newPage(), errs = []; p.setDefaultTimeout(20000)
   p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', e => errs.push(String(e)))
   const t = Date.now(); await p.goto(url); await wait(p)
   await p.screenshot({ path: `${out}/${name}-1.png` })
   try { await steps(p, async n => { await wait(p); await p.screenshot({ path: `${out}/${name}-${n}.png` }) }) } catch (e) { errs.push('STEP ' + e.message.slice(0, 400)) }
   console.log(name, Date.now() - t, 'ms', errs.length ? [...new Set(errs)].slice(0, 6) : 'no errors'); await c.close()
 }
+// The dialog must be on top, not only in the page.
+const seen = async p => { if (!await p.evaluate(() => { const d = document.querySelector('[role=dialog]'), r = d.getBoundingClientRect(); return d.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })) throw new Error('dialog is hidden') }
 module.exports = { run, wait }
+const scenes = {
+  // Tap data on the section, then drag the section by its grip; both must have an effect.
+  interact: [{ viewport: { width: 1000, height: 700 } }, async (p, s) => {
+    await p.getByRole('radio', { name: 'Sections' }).click()
+    const label = () => p.getByText(/km NZTM/).first().textContent(), before = await label()
+    let hit = null
+    for (const [x, y] of [[640, 330], [680, 340], [620, 300], [700, 370]]) { await p.mouse.click(x, y); await p.waitForTimeout(700); if (await p.getByRole('dialog').count()) { hit = await p.getByRole('dialog').innerText(); break } }
+    if (!hit) throw new Error('tapping data opened nothing')
+    console.log('tap:', hit.split('\n').filter(Boolean).slice(0, 3).join(' | ')); await s('tap'); await seen(p)
+    await p.getByRole('button', { name: 'Close', exact: true }).click(); await p.waitForTimeout(500)
+    const g = await p.evaluate(() => window.__grip); if (!g) throw new Error('no grip')
+    await p.mouse.move(g[0], g[1]); await p.mouse.down(); await p.mouse.move(g[0] + 10, g[1] + 60, { steps: 6 }); await p.mouse.up(); await wait(p)
+    const after = await label(); console.log('drag:', before, '->', after); if (before === after) throw new Error('drag did nothing'); await s('dragged')
+  }],
+  desk: [{ viewport: { width: 1400, height: 860 } }, async (p, s) => {
+    await p.getByRole('radio', { name: 'Sections' }).click(); await p.getByRole('button', { name: 'East–west' }).click(); await s('profile')
+    await p.getByRole('button', { name: 'Switch between' }).click(); await s('light')
+  }],
+  local: [{ viewport: { width: 1400, height: 860 } }, async (p, s) => {
+    await p.getByRole('button', { name: 'Zoom to Pukekohe' }).click(); await wait(p); await s('pukekohe')
+    await p.getByRole('radio', { name: 'Sections' }).click(); await p.getByRole('button', { name: 'East–west' }).click(); await s('pukekohe-profile')
+  }],
+  phone: [{ ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
+    await p.getByRole('button', { name: 'Layers' }).tap(); await s('layers')
+    await p.getByRole('button', { name: 'About Fault' }).tap(); await s('info'); await seen(p)
+    await p.getByRole('button', { name: 'Close', exact: true }).tap(); await p.getByRole('button', { name: 'Legend', exact: true }).tap(); await s('legend')
+    await p.getByRole('button', { name: 'Sections', exact: true }).tap(); await p.getByRole('button', { name: 'Draw' }).tap()
+    await p.mouse.move(120, 420); await p.mouse.down(); await p.mouse.move(200, 380, { steps: 5 }); await p.mouse.move(290, 330, { steps: 5 }); await p.mouse.up(); await s('drawn')
+    await p.getByRole('button', { name: 'Switch between' }).tap(); await s('light')
+  }],
+  phonelocal: [{ ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
+    await p.getByRole('button', { name: 'Layers' }).tap(); await p.getByRole('button', { name: 'Zoom to Napier' }).tap(); await wait(p); await s('napier')
+  }],
+}
 if (require.main === module) (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-  await Promise.all([
-    run(b, 'desk', { viewport: { width: 1400, height: 860 } }, async (p, s) => {
-      await p.getByRole('radio', { name: 'Sections' }).click(); await p.getByRole('switch', { name: 'North–south section' }).click()
-      await p.getByRole('button', { name: 'East–west' }).click(); await s('sections')
-      await p.getByRole('button', { name: 'Switch between' }).click(); await s('light')
-    }),
-    run(b, 'phone', { ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
-      await p.getByRole('button', { name: 'Layers' }).tap(); await s('layers')
-      await p.getByRole('button', { name: 'About Land' }).tap(); await s('info')
-      await p.getByRole('button', { name: 'Close', exact: true }).tap(); await p.getByRole('button', { name: 'Sections', exact: true }).tap(); await s('sections')
-      await p.getByRole('button', { name: 'Draw' }).tap()
-      await p.mouse.move(120, 420); await p.mouse.down(); await p.mouse.move(200, 380, { steps: 5 }); await p.mouse.move(290, 330, { steps: 5 }); await p.mouse.up(); await s('drawn')
-    }),
-  ])
+  const want = (process.env.ONLY || Object.keys(scenes).join()).split(',')
+  await Promise.all(want.map(n => run(b, n, ...scenes[n])))
   await b.close()
 })()

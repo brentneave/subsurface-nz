@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
-import { useThree, type ThreeEvent } from '@react-three/fiber'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { BOUNDS, E0, N0, elevation, fmt, niceStep, pathLength, sectionPath, toX, toZ, walk, type P2, type SectionId } from '../geo'
 import { useStore } from '../store'
 import { Label } from './Labels'
+import { onSection } from './DataLayers'
 
 const SURFACE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 const hit = new THREE.Vector3()
@@ -18,7 +19,7 @@ export function onSurface(ray: THREE.Ray): P2 | null {
 export function useCurtain(path: P2[], depth: number) {
   const t = useStore(s => s.terrain)
   const geo = useMemo(() => {
-    const n = Math.max(2, Math.min(500, Math.ceil(pathLength(path) / 3))), pts = walk(path, n)
+    const n = 300, pts = walk(path, n)
     const pos = new Float32Array((n + 1) * 6), uv = new Float32Array((n + 1) * 4), idx: number[] = []
     pts.forEach(({ p, d }, i) => {
       const x = toX(p[0]), z = toZ(p[1]), y = t ? elevation(t, p[0], p[1]) : 0
@@ -50,7 +51,7 @@ function Grid({ geo, step }: { geo: THREE.BufferGeometry; step: [number, number]
 function Outline({ path, depth }: { path: P2[]; depth: number }) {
   const t = useStore(s => s.terrain), theme = useStore(s => s.theme)
   const geo = useMemo(() => {
-    const top = walk(path, Math.max(2, Math.min(500, Math.ceil(pathLength(path) / 3)))).map(({ p }) => new THREE.Vector3(toX(p[0]), (t ? elevation(t, ...p) : 0) + 0.02, toZ(p[1])))
+    const top = walk(path, 300).map(({ p }) => new THREE.Vector3(toX(p[0]), (t ? elevation(t, ...p) : 0) + 0.02, toZ(p[1])))
     const bot = [...path].reverse().map(p => new THREE.Vector3(toX(p[0]), -depth, toZ(p[1])))
     return new THREE.BufferGeometry().setFromPoints([...top, ...bot, top[0]])
   }, [JSON.stringify(path), depth, t])
@@ -82,6 +83,11 @@ function Grip({ at, onMove, label }: { at: P2; onMove: (p: P2) => void; label: s
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up)
   }
   const pos: [number, number, number] = [toX(at[0]), 4, toZ(at[1])]
+  useFrame(({ camera, size }) => {   // screen position, read by the browser test
+    if (label !== 'ew') return
+    const v = new THREE.Vector3(pos[0], pos[1] * ve, pos[2]).project(camera)
+    ;(window as any).__grip = [(v.x + 1) / 2 * size.width, (1 - v.y) / 2 * size.height]
+  })
   return <group position={pos} scale={[1, 1 / ve, 1]} userData={{ label }}>
     <sprite scale={0.011} renderOrder={71}><spriteMaterial map={dot()} sizeAttenuation={false} depthTest={false} transparent color={theme === 'dark' ? '#fff' : '#1b1e20'} /></sprite>
     <sprite scale={0.034} renderOrder={70} onPointerDown={down}><spriteMaterial map={dot()} sizeAttenuation={false} depthTest={false} transparent opacity={0.22} color={theme === 'dark' ? '#fff' : '#1b1e20'} /></sprite>
@@ -95,9 +101,9 @@ function dot() {
   return (dotTex = new THREE.CanvasTexture(c))
 }
 
-function Section({ id, render }: { id: SectionId; render?: (geo: THREE.BufferGeometry, id: SectionId) => ReactNode }) {
-  const s = useStore(st => st.sections[id]), depth = useStore(st => st.depth), section = useStore(st => st.section)
-  const path = sectionPath(id, s), geo = useCurtain(path, depth), L = pathLength(path)
+function Section({ id }: { id: SectionId }) {
+  const s = useStore(st => st.sections[id]), depth = useStore(st => st.depth), section = useStore(st => st.section), win = useStore(st => st.win)
+  const path = sectionPath(id, s, win), geo = useCurtain(path, depth), L = pathLength(path)
   const dz = niceStep(depth, 4), dx = niceStep(L, 6)
   const start = path[0], end = path[path.length - 1], ticks: number[] = []
   for (let y = dz; y <= depth + 1e-6; y += dz) ticks.push(y)
@@ -111,20 +117,20 @@ function Section({ id, render }: { id: SectionId; render?: (geo: THREE.BufferGeo
     }
     return end
   }
-  const mid: P2 = id === 'ew' ? [E0 - 230, s.pos] : [s.pos, N0 - 250]
+  const mid = at(L * (id === 'ew' ? 0.42 : 0.3))
   return <>
-    {render?.(geo, id)}
+    {onSection(geo, id, path, depth, at)}
     <Grid geo={geo} step={[dx, dz]} />
     <Outline path={path} depth={depth} />
     {ticks.map(y => [start, end].map((p, k) => <Label key={`${y}${k}`} p={[toX(p[0]), -y, toZ(p[1])]} text={`${fmt(y)} km`} cls="tick" pri={5} />))}
     {along.map((d, i) => { const p = at(d); return <Label key={'d' + i} p={[toX(p[0]), -depth, toZ(p[1])]} text={i ? fmt(d) : '0 km'} cls="tick" pri={4} /> })}
     {id === 'line'
       ? s.pts.map((p, i) => <Grip key={i} at={p} label={`point ${i + 1}`} onMove={q => section('line', { pts: s.pts.map((o, j) => (j === i ? q : o)) })} />)
-      : <Grip at={mid} label={id} onMove={p => section(id, { pos: Math.round(id === 'ew' ? p[1] : p[0]) })} />}
+      : <Grip at={mid} label={id} onMove={p => section(id, { pos: +(id === 'ew' ? p[1] : p[0]).toFixed(1) })} />}
   </>
 }
 
-export function Sections({ render }: { render?: (geo: THREE.BufferGeometry, id: SectionId) => ReactNode }) {
+export function Sections() {
   const s = useStore(st => st.sections)
-  return <>{(['ew', 'ns', 'line'] as const).filter(id => s[id].on && (id !== 'line' || s.line.pts.length > 1)).map(id => <Section key={id} id={id} render={render} />)}</>
+  return <>{(['ew', 'ns', 'line'] as const).filter(id => s[id].on && (id !== 'line' || s.line.pts.length > 1)).map(id => <Section key={id} id={id} />)}</>
 }

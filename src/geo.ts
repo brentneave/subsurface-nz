@@ -4,16 +4,18 @@ import type { Terrain } from './data'
 export const E0 = 1650, N0 = 5500
 export const toX = (eKm: number) => eKm - E0
 export const toZ = (nKm: number) => N0 - nKm
-export const BOUNDS = { e0: 1000, e1: 2300, n0: 4700, n1: 6300 }
+export const BOUNDS = { e0: 900, e1: 2400, n0: 4400, n1: 6300 }
 export type P2 = [number, number] // NZTM easting, northing in km
 export type SectionId = 'ew' | 'ns' | 'line'
 export const SECTION_NAMES: Record<SectionId, string> = { ew: 'East–west', ns: 'North–south', line: 'Drawn line' }
 
 export interface SectionState { on: boolean; pos: number; pts: P2[] }
 
-export function sectionPath(id: SectionId, s: SectionState): P2[] {
-  if (id === 'ew') return [[BOUNDS.e0, s.pos], [BOUNDS.e1, s.pos]]
-  if (id === 'ns') return [[s.pos, BOUNDS.n0], [s.pos, BOUNDS.n1]]
+/** Part of the map in view. East-west and north-south sections are drawn across it, so their scales stay readable. */
+export interface Win { e: number; n: number; r: number }
+export function sectionPath(id: SectionId, s: SectionState, w: Win): P2[] {
+  if (id === 'ew') return [[Math.max(BOUNDS.e0, w.e - w.r), s.pos], [Math.min(BOUNDS.e1, w.e + w.r), s.pos]]
+  if (id === 'ns') return [[s.pos, Math.max(BOUNDS.n0, w.n - w.r)], [s.pos, Math.min(BOUNDS.n1, w.n + w.r)]]
   return s.pts
 }
 export const pathLength = (p: P2[]) => p.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0)
