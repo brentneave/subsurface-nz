@@ -187,7 +187,7 @@ export function CrossingLines({ l, path, depth, place }: { l: Layer; path: P2[];
   return obj && <primitive object={obj} />
 }
 
-export const DATA = LAYERS.filter(l => l.kind !== 'terrain')
+export const DATA = LAYERS.filter(l => l.kind === 'data')
 export const DataLayers = () => <>{DATA.map(l => <group key={l.id}>{l.mesh && <MeshLayer l={l} />}{l.slice != null && <DepthSlice l={l} />}</group>)}</>
 export const onSection = (geo: THREE.BufferGeometry, _: SectionId, path: P2[], depth: number, place: (d: number) => P2) =>
   DATA.map(l => l.volume || l.units ? <VolumeOnSection key={l.id} l={l} geo={geo} /> : <CrossingLines key={l.id} l={l} path={path} depth={depth} place={place} />)

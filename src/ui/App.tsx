@@ -8,6 +8,7 @@ import { Scene } from '../scene/Scene'
 import { LabelHost } from '../scene/Labels'
 import { Profile } from './Profile'
 import { Legend } from './Legend'
+import { TimeBar } from './TimeBar'
 
 export function usePhone() {
   const q = '(max-width: 767px)', [p, set] = useState(() => matchMedia(q).matches)
@@ -19,10 +20,24 @@ function Row({ label, value, children }: { label: string; value: string; childre
   return <div style={{ padding: '8px 0' }}><Flex justify="between" mb="2"><Text size="2">{label}</Text><Text size="2" color="gray">{value}</Text></Flex>{children}</div>
 }
 
+/** The simulation opens on a clear view of every fault: the slip-rate surfaces (the same faults), the velocity and the cut-away are
+ *  switched off, and put back when the simulation is switched off. Each can still be switched on by hand. */
+let before: { cfm: boolean; vp: boolean; cut: boolean } | null = null
+function toggle(l: Layer, on: boolean) {
+  const { layer, layers, set, cut } = useStore.getState()
+  if (l.id === 'sim' && on && !layers.sim.on) {
+    before = { cfm: layers.cfm.on, vp: layers.vp.on, cut }
+    layer('cfm', { on: false }); layer('vp', { on: false }); set({ cut: false })
+  } else if (l.id === 'sim' && !on && before) {
+    layer('cfm', { on: before.cfm || layers.cfm.on }); layer('vp', { on: before.vp || layers.vp.on }); set({ cut: before.cut || cut }); before = null
+  }
+  layer(l.id, { on })
+}
+
 /** Move the view to a dataset and put the sections through it. */
 function zoomTo(l: Layer) {
   const { set, section, layer, sections } = useStore.getState(), h = l.home!
-  layer(l.id, { on: true }); section('ew', { on: true, pos: h.n })
+  toggle(l, true); section('ew', { on: true, pos: h.n })
   if (l.local || sections.ns.on) section('ns', { on: true, pos: h.e })
   if (l.local) layer('cfm', { opacity: 0.2 })   // keep regional faults from hiding a small block
   set({ ve: h.ve, depth: h.depth, fly: { ...h }, panel: null })
@@ -36,7 +51,7 @@ function LayersPanel() {
       const s = st.layers[l.id]
       return <div className="row" key={l.id}>
         <Flex align="center" gap="3">
-          <Switch size="2" checked={s.on} onCheckedChange={on => st.layer(l.id, { on })} aria-label={`Show ${l.name}`} />
+          <Switch size="2" checked={s.on} onCheckedChange={on => toggle(l, on)} aria-label={`Show ${l.name}`} />
           <Text size="2" style={{ flex: 1 }}>{l.name}</Text>
           {l.home && <IconButton variant="ghost" color="gray" size="3" aria-label={`Zoom to ${l.name}`} onClick={() => zoomTo(l)}><TargetIcon /></IconButton>}
           <IconButton variant="ghost" color="gray" size="3" aria-label={`About ${l.name}`} onClick={() => st.set({ info: { id: l.id } })}><InfoCircledIcon /></IconButton>
@@ -106,6 +121,7 @@ export function App() {
     <div className="top"><Heading as="h1" size="4">Subsurface NZ</Heading>
       <Tooltip content={st.theme === 'dark' ? 'Light mode' : 'Dark mode'}><IconButton variant="ghost" color="gray" size="3" mr="1" aria-label="Switch between light and dark" onClick={() => st.set({ theme: st.theme === 'dark' ? 'light' : 'dark' })}>{st.theme === 'dark' ? <SunIcon /> : <MoonIcon />}</IconButton></Tooltip></div>
     <div className={`ve ${profile ? 'up' : ''}`}>{st.ve === 1 ? 'True scale' : `Vertical exaggeration ${st.ve}×`}</div>
+    {st.layers.sim.on && !st.drawing && <TimeBar />}
     {st.drawing && <Flex className="hint panel" direction="row" align="center" gap="3" px="3" py="2" style={{ flexDirection: 'row' }}><Text size="2">Drag across the map to draw a line</Text><Button size="1" variant="soft" color="gray" onClick={() => st.set({ drawing: false })}>Cancel</Button></Flex>}
     {!phone && <>
       <section className="panel left" aria-label="Controls"><div style={{ padding: '14px 16px 8px' }}><SegmentedControl.Root size="2" value={tab} onValueChange={setTab} style={{ width: '100%' }}>

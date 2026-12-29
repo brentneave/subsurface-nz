@@ -44,6 +44,24 @@ const scenes = {
     await p.mouse.move(120, 420); await p.mouse.down(); await p.mouse.move(200, 380, { steps: 5 }); await p.mouse.move(290, 330, { steps: 5 }); await p.mouse.up(); await s('drawn')
     await p.getByRole('button', { name: 'Switch between' }).tap(); await s('light')
   }],
+  // Switch the simulation on, play it, then jump to a large earthquake and tap a fault.
+  time: [{ viewport: { width: 1400, height: 860 } }, async (p, s) => {
+    await p.getByRole('switch', { name: 'Show Simulated earthquakes' }).click(); const year = async () => +(await p.getByText(/^Model year/).textContent()).replace(/\D/g, '')
+    if (await p.getByRole('switch', { name: 'Show Fault surfaces' }).isChecked()) throw new Error('both fault layers are on')
+    await p.getByRole('button', { name: 'Play', exact: true }).click(); await wait(p); const a = await year(); await wait(p); const b = await year(); console.log('play:', a, '->', b); if (b <= a) throw new Error('time did not move')
+    await p.getByRole('button', { name: 'Pause' }).click(); await s('played')
+    await p.getByRole('button', { name: 'Go to the next' }).click(); await wait(p); console.log('jump:', await p.getByText(/^Last large quake/).textContent()); await s('m8')
+    let hit = null
+    for (const [x, y] of [[640, 470], [700, 420], [600, 520], [760, 380], [680, 500], [560, 560]]) { await p.mouse.click(x, y); await p.waitForTimeout(800); if (await p.getByRole('dialog').count()) { hit = await p.getByRole('dialog').innerText(); if (/model year/.test(hit)) break; await p.getByRole('button', { name: 'Close', exact: true }).click(); await p.waitForTimeout(300) } }
+    if (!hit || !/model year/.test(hit)) throw new Error('tapping a simulated fault opened nothing'); console.log('tap:', hit.split('\n').filter(Boolean)[2]); await s('tap')
+    await p.getByRole('button', { name: 'Close', exact: true }).click(); await p.getByRole('button', { name: 'Switch between' }).click()
+    await p.locator('.time [role=slider]').press('End'); await s('end-light'); await p.locator('.time [role=slider]').press('Home'); await s('start')
+    await p.getByRole('switch', { name: 'Show Simulated earthquakes' }).click(); await wait(p)
+    if (!await p.getByRole('switch', { name: 'Show Fault surfaces' }).isChecked() || !await p.getByRole('switch', { name: 'Show Seismic velocity' }).isChecked() || await p.locator('.time').count()) throw new Error('the earlier view did not come back')
+  }],
+  phonetime: [{ ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
+    await p.getByRole('button', { name: 'Layers' }).tap(); await p.getByRole('switch', { name: 'Show Simulated earthquakes' }).tap(); await s('sheet'); await p.getByRole('button', { name: 'Close Layers' }).tap(); await wait(p); await s('bar')
+  }],
   phonelocal: [{ ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
     await p.getByRole('button', { name: 'Layers' }).tap(); await p.getByRole('button', { name: 'Zoom to Napier' }).tap(); await wait(p); await s('napier')
   }],
