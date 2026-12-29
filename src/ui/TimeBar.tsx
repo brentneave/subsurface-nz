@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Button, Flex, IconButton, Slider, Text } from '@radix-ui/themes'
 import { PauseIcon, PlayIcon, TrackNextIcon } from '@radix-ui/react-icons'
 import { ageAt, ago, describe, EVENTS, posOf } from '../past'
-import { eventsBy, mainFault, useTime } from '../simulation'
+import { eventsBy, mainFault, PLAY, useTime } from '../simulation'
 import { useStore } from '../store'
 
 function Bar(p: { title: string; note: string; label: string; value: number; max: number; step: number; ready: boolean; onChange: (v: number) => void; next: number | null; nextLabel: string; nextText: string; children: ReactNode }) {
@@ -23,11 +23,11 @@ export function SimBar() {
   const { year: now, sim } = useTime(), busy = useStore(s => s.busy.sim), done = sim ? eventsBy(sim, now) : 0
   const last = useMemo(() => {
     if (!sim) return null
-    for (let i = done - 1; i >= 0; i--) if (sim.events[i][1] >= 7.5) return { e: sim.events[i], name: mainFault(sim, sim.events[i]).name }
+    for (let i = done - 1; i >= 0; i--) if (sim.events[i][1] >= PLAY.large) return { e: sim.events[i], name: mainFault(sim, sim.events[i]).name }
     return null
   }, [sim, done])
-  return <Bar title={`Model year ${year(now)}`} note="Simulation, not a forecast" label="Model year" value={now} max={sim?.span ?? 10000} step={10} ready={!!sim} onChange={y => useTime.setState({ year: y })}
-    next={sim?.events.slice(done).find(e => e[1] >= 8)?.[0] ?? null} nextLabel="Go to the next magnitude 8 earthquake" nextText="M8+">
+  return <Bar title={`Model year ${year(now)}`} note="Simulation, not a forecast" label="Model year" value={now} max={sim?.span ?? 100 * PLAY.flash} step={10} ready={!!sim} onChange={y => useTime.setState({ year: y })}
+    next={sim?.events.slice(done).find(e => e[1] >= PLAY.jump)?.[0] ?? null} nextLabel={`Go to the next magnitude ${PLAY.jump} earthquake`} nextText={`M${PLAY.jump}+`}>
     {!sim ? busy ?? 'Loading' : last ? `Last large quake: magnitude ${last.e[1].toFixed(1)}, ${last.name}, year ${year(last.e[0])}` : 'No large quake yet'}</Bar>
 }
 

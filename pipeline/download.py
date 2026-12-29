@@ -1,6 +1,6 @@
 """Fetch the raw sources into raw/ (git-ignored). All are open downloads: no login, form or order.
 data.gns.cri.nz refuses scripted Python clients, so its two files are listed for download in a browser."""
-import io, shutil, sys, urllib.request, zipfile
+import io, shutil, struct, sys, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from common import RAW
 
@@ -10,6 +10,11 @@ FILES = {
     "velocity/vlnzw2p3dnxyzltln.tbl.txt": "https://zenodo.org/records/13799996/files/vlnzw2p3dnxyzltln.tbl.txt",
     "cfm/NZ_CFM_v1_0_Tsurf.zip": GNS + "NZ_CFM_v1_0_Tsurf.zip",
     "cfm/NZ_CFM_v1_0.xlsx": GNS + "NZ_CFM_v1_0.xlsx",
+    "california/geometry.flt": "https://zenodo.org/records/5542222/files/geometry.flt",
+    "california/catalog_m6.5.csv": "https://zenodo.org/records/5542222/files/catalog_m6.5.csv",
+    "california/cfm7.zip": "https://zenodo.org/records/13685611/files/CFM7.0_release_2024.zip",
+    "world/gem_active_faults_harmonized.geojson": "https://raw.githubusercontent.com/GEMScienceTools/gem-global-active-faults/master/geojson/gem_active_faults_harmonized.geojson",
+    "world/QuakeRates-v1.1.0.zip": "https://zenodo.org/api/records/4131308/files/griffij/QuakeRates-v1.1.0.zip/content",
 }
 BROWSER = {
     "gm12/3d.zip": GEO + "NZL_GNS_GM12_Pukekohe/NZL_GNS_GM12a_Pukekohe_3D_Geology/NZL_GNS_GM12a_3D_Surfaces.zip",
@@ -18,6 +23,12 @@ BROWSER = {
 GEBCO = "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2026/ice_surface_elevation/geotiff/gebco_2026_geotiff.zip?download=1"
 
 RSQSIM = "https://zenodo.org/records/15734819/files/whole_anz_rsqsim.zip"
+# Members of other large archives: folder in raw/, archive, folder in the archive, files.
+MEMBERS = [
+    ("spain", "https://zenodo.org/records/11108875/files/Codes_data.zip", "Codes_data/EBSZ/Simulation_models/cat-21/", ["EBSZ_21.eList", "EBSZ_21.pList", "EBSZ_21.dList", "eqs.EBSZ.out", "EBSZ_modif2.flt"]),
+    ("italy", "https://zenodo.org/records/17423514/files/catalogues_v2.zip", "catalogues/12_l1/", ["italy.eList", "italy.pList", "italy.dList", "eqs.italy.out", "Nodes_RSQSim_300.flt"]),
+]
+CALIFORNIA = "https://zenodo.org/records/5542222/files/catalog."
 
 
 class HttpFile(io.RawIOBase):
@@ -49,7 +60,7 @@ def save(item):
 
 
 def gebco(part):
-    out = RAW / "gebco" / f"gebco_2026_n0.0_s-90.0_{part}_geotiff.tif"
+    out = RAW / "gebco" / f"gebco_2026_{part}_geotiff.tif"
     if out.exists(): return
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(io.BufferedReader(HttpFile(GEBCO), 8 << 20)) as z:
@@ -69,9 +80,37 @@ def rsqsim(name):
     tmp.rename(out); print("saved", out)
 
 
+def member(item):
+    folder, url, inside, name = item; out = RAW / folder / name
+    if out.exists(): return
+    out.parent.mkdir(parents=True, exist_ok=True); tmp = out.with_name(name + ".part")
+    with zipfile.ZipFile(io.BufferedReader(HttpFile(url), 4 << 20)) as z, z.open(inside + name) as a, open(tmp, "wb") as b: shutil.copyfileobj(a, b, 4 << 20)
+    tmp.rename(out); print("saved", out)
+
+
+def california(start=300_000, years=10_000):
+    """Rows of the 5 GB event lists that fall in one time window. The lists are in time order, so the window is found by bisection."""
+    names = {"eList": 4, "pList": 4, "dList": 8}
+    if all((RAW / f"california/window.{k}").exists() for k in names): return
+    t = HttpFile(CALIFORNIA + "tList")
+    def row(year):
+        a, b = 0, t.size // 8
+        while a < b:
+            c = (a + b) // 2; t.seek(c * 8)
+            if struct.unpack("<d", t.read(8))[0] < year * 365.25 * 86400: a = c + 1
+            else: b = c
+        return a
+    i, j = row(start), row(start + years)
+    for k, s in names.items():
+        f = io.BufferedReader(HttpFile(CALIFORNIA + k), 4 << 20); f.seek(i * s); (RAW / f"california/window.{k}").write_bytes(f.read((j - i) * s))
+    print("saved California rows", i, "to", j)
+
+
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as p:
-        list(p.map(save, FILES.items())); list(p.map(gebco, ["w90.0_e180.0", "w-180.0_e-90.0"]))
+        list(p.map(save, FILES.items())); list(p.map(gebco, [f"{a}_{b}" for a in ("n0.0_s-90.0", "n90.0_s0.0") for b in ("w-180.0_e-90.0", "w-90.0_e0.0", "w0.0_e90.0", "w90.0_e180.0")]))
+        list(p.map(member, [(d, u, i, n) for d, u, i, names in MEMBERS for n in names]))
+    california()
     with ThreadPoolExecutor(5) as p:
         list(p.map(rsqsim, ["whole_nz_faults_2500_tapered_slip.flt", *(f"whole_nz_catalogue_{k}" for k in ("catalogue.csv", "events.npy", "patches.npy", "slip.npy"))]))
     missing = {k: u for k, u in BROWSER.items() if not (RAW / k).exists()}

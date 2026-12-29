@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { heightTexture, loadCoarse, loadMid, loadTile, TILES, type Grid } from '../data'
-import { BOUNDS, toX, toZ, E0, N0 } from '../geo'
+import { BOUNDS, OFF_MAP, toX, toZ, E0, N0 } from '../geo'
+import { IS_WORLD, REGION } from '../regions'
 import { useStore } from '../store'
 
 const vert = /* glsl */`
@@ -15,14 +16,15 @@ uniform vec3 uSea, uDeep, uLand, uHigh, uCoast;
 varying vec2 vUv; varying vec3 vMap;
 void main(){
   if (uBase > .5) {
-    vec2 t = (vec2(vMap.x + ${E0.toFixed(1)}, ${N0.toFixed(1)} - vMap.z) - vec2(${BOUNDS.e0}., ${BOUNDS.n0}.)) / 100.;
+    vec2 t = (vec2(vMap.x + ${E0.toFixed(1)}, ${N0.toFixed(1)} - vMap.z) - vec2(${BOUNDS.e0.toFixed(1)}, ${BOUNDS.n0.toFixed(1)})) / 100.;
     if (texelFetch(uMask, ivec2(clamp(t, vec2(0.), vec2(${TILES.nx - 1}., ${TILES.ny - 1}.))), 0).r > .5) discard;
   }
   vec2 p = 1. / uN, uv = (vUv * (uN - 1.) + .5) / uN;
   float h = texture2D(uH, uv).r;
+  if (h < ${OFF_MAP.toFixed(1)}) discard;
   float gx = texture2D(uH, uv + vec2(p.x,0.)).r - texture2D(uH, uv - vec2(p.x,0.)).r;
   float gy = texture2D(uH, uv + vec2(0.,p.y)).r - texture2D(uH, uv - vec2(0.,p.y)).r;
-  vec3 n = normalize(vec3(-vec2(gx, gy) / (2000. * uStep) * 7., 1.));
+  vec3 n = normalize(vec3(-vec2(gx, gy) / (2000. * uStep) * ${IS_WORLD ? '20.' : '7.'}, 1.));
   float shade = dot(n, normalize(vec3(-.6, .6, .65)));
   vec3 c = h > 0. ? mix(uLand, uHigh, smoothstep(0., 2200., h)) : mix(uSea, uDeep, smoothstep(0., 4500., -h));
   c *= mix(.62, 1.28, clamp(shade, 0., 1.));
@@ -47,7 +49,7 @@ function patch(g: Grid, stride: number, coarse?: Grid) {
       const at = (p: number, q: number) => coarse.data[q * coarse.nx + p], fx = x - a, fy = y - b
       h = (at(a, b) * (1 - fx) + at(a + 1, b) * fx) * (1 - fy) + (at(a, b + 1) * (1 - fx) + at(a + 1, b + 1) * fx) * fy
     }
-    pos.set([toX(e), h / 1000, toZ(n)], k * 3); uv.set([i / (nx - 1), j / (ny - 1)], k * 2)
+    pos.set([toX(e), h < OFF_MAP ? 0 : h / 1000, toZ(n)], k * 3); uv.set([i / (nx - 1), j / (ny - 1)], k * 2)
   }
   for (let j = 0, k = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++, k += 6) {
     const a = j * nx + i; idx.set([a, a + 1, a + nx, a + 1, a + nx + 1, a + nx], k)
@@ -104,7 +106,7 @@ export function Terrain() {
   }, [])
   const geo = useMemo(() => coarse && patch(coarse, 1), [coarse])
   useFrame(({ camera, controls }) => {
-    if (!coarse || !on) return
+    if (!coarse || !on || !REGION.tiles) return
     const t = (controls as any)?.target as THREE.Vector3 | undefined
     if (!t) return
     const d = camera.position.distanceTo(t), keys: string[] = []
