@@ -8,8 +8,9 @@ import { Label, LabelLayout } from './Labels'
 import { onSurface, Sections } from './Sections'
 import { Terrain } from './Terrain'
 import { DataLayers } from './DataLayers'
+import { Past } from './Past'
 import { Simulation } from './Simulation'
-import { LAYERS } from '../catalog'
+import { layerById, LAYERS } from '../catalog'
 import { setCut } from './cut'
 
 const PLACES: [string, number, number, number][] = [
@@ -97,6 +98,7 @@ export function Scene() {
       <Terrain />
       <DataLayers />
       {LAYERS.filter(l => l.simulation).map(l => <Simulation key={l.id} l={l} />)}
+      <Past l={layerById('past')} />
       <Sections />
       <Draw />
       {on && PLACES.map(([t, e, n, p]) => <Label key={t} p={[toX(e), 0.3, toZ(n)]} text={t} cls="place" pri={p} />)}

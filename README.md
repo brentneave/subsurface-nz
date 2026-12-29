@@ -9,7 +9,7 @@ npm ci && npm run dev          # viewer
 pip install -r pipeline/requirements.txt
 cd pipeline
 python download.py             # lists two GNS files to download in a browser
-python terrain.py && python velocity.py && python faults.py && python simulation.py && python geology.py && python colormaps.py
+python terrain.py && python velocity.py && python faults.py && python simulation.py && python past.py && python geology.py && python colormaps.py
 python check_meshes.py         # distance between original and simplified surfaces
 
 # Browser checks: screenshots, tapping data, dragging a section, playing the simulation

@@ -59,6 +59,22 @@ const scenes = {
     await p.getByRole('switch', { name: 'Show Simulated earthquakes' }).click(); await wait(p)
     if (!await p.getByRole('switch', { name: 'Show Fault surfaces' }).isChecked() || !await p.getByRole('switch', { name: 'Show Seismic velocity' }).isChecked() || await p.locator('.time').count()) throw new Error('the earlier view did not come back')
   }],
+  // Step to eruptions and recorded quakes, tap one, then swap to the simulation and back out.
+  past: [{ viewport: { width: 1400, height: 860 } }, async (p, s) => {
+    const sw = n => p.getByRole('switch', { name: 'Show ' + n }), next = p.getByRole('button', { name: 'Go to the next event' }), bar = () => p.locator('.time').innerText()
+    await sw('Past quakes').click(); await next.click(); await wait(p); const a = await bar(); console.log('first:', a.split('\n').join(' | ')); if (!/Rerewhakaaitu/.test(a)) throw new Error('wrong first event')
+    for (let i = 0; i < 17; i++) await next.click(); await wait(p); const t = await bar(); console.log('18th:', t.split('\n').join(' | ')); if (!/Taupō eruption/.test(t)) throw new Error('wrong eruption'); await s('taupo')
+    await p.locator('.time [role=slider]').press('End'); await wait(p); const z = await bar(); console.log('end:', z.split('\n').join(' | ')); if (!/East Cape/.test(z) || await next.isEnabled()) throw new Error('wrong last event'); await s('today')
+    await p.locator('.time [role=slider]').press('Home'); await p.getByRole('button', { name: 'Play', exact: true }).click(); await wait(p); await wait(p); const q = await bar(); console.log('playing:', q.split('\n')[0]); if (/^20,000/.test(q)) throw new Error('time did not move')
+    await sw('Simulated').click(); await wait(p); if (await sw('Past quakes').isChecked() || !/Model year/.test(await bar())) throw new Error('two time layers are on')
+    await sw('Simulated').click(); if (!await sw('Fault surfaces').isChecked() || !await sw('Seismic velocity').isChecked()) throw new Error('the earlier view did not come back')
+  }],
+  phonepast: [{ ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
+    await p.getByRole('button', { name: 'Layers' }).tap(); await p.getByRole('switch', { name: 'Show Past quakes' }).tap(); await p.getByRole('button', { name: 'Close Layers' }).tap()
+    await p.locator('.time [role=slider]').press('End'); await wait(p); await s('bar'); let hit = null
+    for (let y = 230; y < 480 && !hit; y += 14) for (let x = 60; x < 340 && !hit; x += 40) { await p.touchscreen.tap(x, y); await p.waitForTimeout(60); if (await p.getByRole('dialog').count()) { const d = await p.getByRole('dialog').innerText(); if (/(earthquake, magnitude|eruption,) /.test(d)) hit = d; else { await p.getByRole('button', { name: 'Close', exact: true }).tap(); await p.waitForTimeout(250) } } }
+    if (!hit) throw new Error('tapping a mark opened nothing'); console.log('tap:', hit.split('\n').filter(Boolean)[2]); await s('tap')
+  }],
   phonetime: [{ ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
     await p.getByRole('button', { name: 'Layers' }).tap(); await p.getByRole('switch', { name: 'Show Simulated earthquakes' }).tap(); await s('sheet'); await p.getByRole('button', { name: 'Close Layers' }).tap(); await wait(p); await s('bar')
   }],

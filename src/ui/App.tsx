@@ -8,7 +8,7 @@ import { Scene } from '../scene/Scene'
 import { LabelHost } from '../scene/Labels'
 import { Profile } from './Profile'
 import { Legend } from './Legend'
-import { TimeBar } from './TimeBar'
+import { PastBar, SimBar } from './TimeBar'
 
 export function usePhone() {
   const q = '(max-width: 767px)', [p, set] = useState(() => matchMedia(q).matches)
@@ -20,16 +20,15 @@ function Row({ label, value, children }: { label: string; value: string; childre
   return <div style={{ padding: '8px 0' }}><Flex justify="between" mb="2"><Text size="2">{label}</Text><Text size="2" color="gray">{value}</Text></Flex>{children}</div>
 }
 
-/** The simulation opens on a clear view of every fault: the slip-rate surfaces (the same faults), the velocity and the cut-away are
- *  switched off, and put back when the simulation is switched off. Each can still be switched on by hand. */
+/** Time layers share one time bar, so only one is on at a time. They open on a clear view: the velocity and the cut-away are switched off,
+ *  and for the simulation the slip-rate surfaces too (the same faults). All are put back when the time layer is switched off. */
 let before: { cfm: boolean; vp: boolean; cut: boolean } | null = null
 function toggle(l: Layer, on: boolean) {
-  const { layer, layers, set, cut } = useStore.getState()
-  if (l.id === 'sim' && on && !layers.sim.on) {
-    before = { cfm: layers.cfm.on, vp: layers.vp.on, cut }
-    layer('cfm', { on: false }); layer('vp', { on: false }); set({ cut: false })
-  } else if (l.id === 'sim' && !on && before) {
-    layer('cfm', { on: before.cfm || layers.cfm.on }); layer('vp', { on: before.vp || layers.vp.on }); set({ cut: before.cut || cut }); before = null
+  const { layer, layers, set, cut, ve } = useStore.getState()
+  if (l.kind === 'time') {
+    if (on && !before) { before = { cfm: layers.cfm.on, vp: layers.vp.on, cut }; layer('vp', { on: false }); set({ cut: false, fly: { e: 1540, n: 5530, size: 1150, depth: 0, ve } }) }   // the whole country, clear of the time bar
+    if (on) { for (const o of LAYERS) if (o.kind === 'time' && o !== l) layer(o.id, { on: false }); layer('cfm', { on: l.id !== 'sim' && before!.cfm }) }
+    else if (before) { layer('cfm', { on: before.cfm || layers.cfm.on }); layer('vp', { on: before.vp || layers.vp.on }); set({ cut: before.cut || cut }); before = null }
   }
   layer(l.id, { on })
 }
@@ -121,7 +120,7 @@ export function App() {
     <div className="top"><Heading as="h1" size="4">Subsurface NZ</Heading>
       <Tooltip content={st.theme === 'dark' ? 'Light mode' : 'Dark mode'}><IconButton variant="ghost" color="gray" size="3" mr="1" aria-label="Switch between light and dark" onClick={() => st.set({ theme: st.theme === 'dark' ? 'light' : 'dark' })}>{st.theme === 'dark' ? <SunIcon /> : <MoonIcon />}</IconButton></Tooltip></div>
     <div className={`ve ${profile ? 'up' : ''}`}>{st.ve === 1 ? 'True scale' : `Vertical exaggeration ${st.ve}×`}</div>
-    {st.layers.sim.on && !st.drawing && <TimeBar />}
+    {!st.drawing && (st.layers.sim.on ? <SimBar /> : st.layers.past.on && <PastBar />)}
     {st.drawing && <Flex className="hint panel" direction="row" align="center" gap="3" px="3" py="2" style={{ flexDirection: 'row' }}><Text size="2">Drag across the map to draw a line</Text><Button size="1" variant="soft" color="gray" onClick={() => st.set({ drawing: false })}>Cancel</Button></Flex>}
     {!phone && <>
       <section className="panel left" aria-label="Controls"><div style={{ padding: '14px 16px 8px' }}><SegmentedControl.Root size="2" value={tab} onValueChange={setTab} style={{ width: '100%' }}>
