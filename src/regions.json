@@ -1,0 +1,358 @@
+{
+ "nz": {
+  "name": "New Zealand",
+  "crs": "EPSG:2193",
+  "grid": "NZTM",
+  "bounds": [
+   900,
+   2400,
+   4400,
+   6300
+  ],
+  "coarse": 4,
+  "mid": 1,
+  "tiles": true,
+  "origin": [
+   1650,
+   5500
+  ]
+ },
+ "california": {
+  "name": "California",
+  "crs": "EPSG:3310",
+  "grid": "California Albers",
+  "bounds": [
+   -500,
+   700,
+   -800,
+   700
+  ],
+  "coarse": 4,
+  "mid": 1,
+  "tiles": true,
+  "home": {
+   "e": 90,
+   "n": -130,
+   "size": 900,
+   "depth": 30,
+   "ve": 3
+  },
+  "places": [
+   [
+    "San Francisco",
+    -213,
+    -25,
+    3
+   ],
+   [
+    "Los Angeles",
+    162,
+    -439,
+    3
+   ],
+   [
+    "San Diego",
+    267,
+    -584,
+    2
+   ],
+   [
+    "Sacramento",
+    -130,
+    64,
+    2
+   ],
+   [
+    "Eureka",
+    -351,
+    317,
+    2
+   ],
+   [
+    "Fresno",
+    19,
+    -142,
+    2
+   ],
+   [
+    "Parkfield",
+    -39,
+    -235,
+    1
+   ],
+   [
+    "Santa Barbara",
+    28,
+    -400,
+    1
+   ],
+   [
+    "San Bernardino",
+    250,
+    -430,
+    1
+   ],
+   [
+    "Las Vegas",
+    436,
+    -194,
+    1
+   ],
+   [
+    "Tijuana",
+    279,
+    -607,
+    1
+   ]
+  ]
+ },
+ "spain": {
+  "name": "Southeast Spain",
+  "crs": "EPSG:25830",
+  "grid": "UTM 30N",
+  "bounds": [
+   400,
+   800,
+   3900,
+   4300
+  ],
+  "coarse": 4,
+  "mid": 1,
+  "tiles": true,
+  "home": {
+   "e": 585,
+   "n": 4125,
+   "size": 280,
+   "depth": 15,
+   "ve": 2
+  },
+  "places": [
+   [
+    "Murcia",
+    664,
+    4206,
+    3
+   ],
+   [
+    "Almería",
+    548,
+    4077,
+    3
+   ],
+   [
+    "Alicante",
+    720,
+    4248,
+    2
+   ],
+   [
+    "Lorca",
+    615,
+    4170,
+    2
+   ],
+   [
+    "Cartagena",
+    677,
+    4163,
+    2
+   ],
+   [
+    "Granada",
+    447,
+    4115,
+    2
+   ],
+   [
+    "Águilas",
+    626,
+    4141,
+    1
+   ]
+  ]
+ },
+ "italy": {
+  "name": "Central Italy",
+  "crs": "EPSG:32633",
+  "grid": "UTM 33N",
+  "bounds": [
+   200,
+   500,
+   4600,
+   4900
+  ],
+  "coarse": 4,
+  "mid": 1,
+  "tiles": true,
+  "home": {
+   "e": 349,
+   "n": 4748,
+   "size": 45,
+   "depth": 12,
+   "ve": 1
+  },
+  "places": [
+   [
+    "L’Aquila",
+    368,
+    4690,
+    3
+   ],
+   [
+    "Perugia",
+    288,
+    4776,
+    3
+   ],
+   [
+    "Norcia",
+    344,
+    4739,
+    3
+   ],
+   [
+    "Amatrice",
+    360,
+    4721,
+    2
+   ],
+   [
+    "Ascoli Piceno",
+    384,
+    4745,
+    2
+   ],
+   [
+    "Visso",
+    344,
+    4755,
+    1
+   ],
+   [
+    "Rome",
+    293,
+    4642,
+    3
+   ],
+   [
+    "Ancona",
+    381,
+    4831,
+    2
+   ]
+  ]
+ },
+ "world": {
+  "name": "World",
+  "crs": "EPSG:8859",
+  "grid": "Equal Earth",
+  "bounds": [
+   -17400,
+   17400,
+   -8400,
+   8400
+  ],
+  "coarse": 40,
+  "mid": 10,
+  "tiles": false,
+  "home": {
+   "e": 0,
+   "n": 0,
+   "size": 20000,
+   "depth": 0,
+   "ve": 20
+  },
+  "places": [
+   [
+    "Aotearoa New Zealand",
+    1852,
+    -5087,
+    3
+   ],
+   [
+    "Japan",
+    -952,
+    4582,
+    3
+   ],
+   [
+    "California",
+    7786,
+    4582,
+    3
+   ],
+   [
+    "Chile",
+    12285,
+    -4119,
+    3
+   ],
+   [
+    "Türkiye",
+    -9918,
+    4809,
+    3
+   ],
+   [
+    "Himalaya",
+    -5956,
+    3585,
+    3
+   ],
+   [
+    "Indonesia",
+    -3352,
+    -257,
+    3
+   ],
+   [
+    "Italy",
+    -11455,
+    5197,
+    2
+   ],
+   [
+    "Alaska",
+    4248,
+    7093,
+    3
+   ],
+   [
+    "East Africa",
+    -10921,
+    0,
+    2
+   ],
+   [
+    "Iceland",
+    -11564,
+    7331,
+    2
+   ],
+   [
+    "Australia",
+    -1464,
+    -3160,
+    2
+   ],
+   [
+    "Mexico",
+    10265,
+    2419,
+    2
+   ],
+   [
+    "Spain",
+    -13167,
+    4809,
+    1
+   ],
+   [
+    "Philippines",
+    -2650,
+    1663,
+    1
+   ]
+  ]
+ }
+}

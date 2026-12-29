@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Dialog, Flex, Heading, IconButton, Link, SegmentedControl, Slider, Switch, Text, Theme, Tooltip } from '@radix-ui/themes'
+import { Button, Dialog, Flex, Heading, IconButton, Link, SegmentedControl, Select, Slider, Switch, Text, Theme, Tooltip } from '@radix-ui/themes'
 import { BarChartIcon, Cross2Icon, InfoCircledIcon, LayersIcon, MixerHorizontalIcon, MoonIcon, Pencil1Icon, RulerSquareIcon, SunIcon, TargetIcon } from '@radix-ui/react-icons'
 import { isVisible, LAYERS, layerById, type Layer } from '../catalog'
 import { BOUNDS, SECTION_NAMES, type SectionId } from '../geo'
+import { IS_WORLD, openRegion, REGION, REGION_ID, REGIONS, type RegionId } from '../regions'
 import { useStore, type Panel } from '../store'
 import { Scene } from '../scene/Scene'
 import { LabelHost } from '../scene/Labels'
@@ -26,9 +27,9 @@ let before: { cfm: boolean; vp: boolean; cut: boolean } | null = null
 function toggle(l: Layer, on: boolean) {
   const { layer, layers, set, cut, ve } = useStore.getState()
   if (l.kind === 'time') {
-    if (on && !before) { before = { cfm: layers.cfm.on, vp: layers.vp.on, cut }; layer('vp', { on: false }); set({ cut: false, fly: { e: 1540, n: 5530, size: 1150, depth: 0, ve } }) }   // the whole country, clear of the time bar
+    if (on && !before) { before = { cfm: layers.cfm.on, vp: !!layers.vp?.on, cut }; if (layers.vp) layer('vp', { on: false }); set({ cut: false, fly: { ...(REGION.home ?? { e: 1540, n: 5530, size: 1150 }), depth: 0, ve } }) }   // the whole region, clear of the time bar
     if (on) { for (const o of LAYERS) if (o.kind === 'time' && o !== l) layer(o.id, { on: false }); layer('cfm', { on: l.id !== 'sim' && before!.cfm }) }
-    else if (before) { layer('cfm', { on: before.cfm || layers.cfm.on }); layer('vp', { on: before.vp || layers.vp.on }); set({ cut: before.cut || cut }); before = null }
+    else if (before) { layer('cfm', { on: before.cfm || layers.cfm.on }); if (layers.vp) layer('vp', { on: before.vp || layers.vp.on }); set({ cut: before.cut || cut }); before = null }
   }
   layer(l.id, { on })
 }
@@ -70,7 +71,7 @@ const DEPTHS = [0.5, 0.8, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 
 function SectionPanel() {
   const st = useStore(), s = st.sections, w = st.win, axis = (id: 'ew' | 'ns', name: string) => <div className="row">
     <Flex align="center" justify="between"><Text size="2">{SECTION_NAMES[id]}</Text><Switch size="2" aria-label={`${SECTION_NAMES[id]} section`} checked={s[id].on} onCheckedChange={on => { st.section(id, { on }); if (!on && st.profile === id) st.set({ profile: null }) }} /></Flex>
-    {s[id].on && <Row label={name} value={`${s[id].pos} km NZTM`}><Slider size="1" aria-label={name} min={Math.max(id === 'ew' ? BOUNDS.n0 : BOUNDS.e0, (id === 'ew' ? w.n : w.e) - w.r)} max={Math.min(id === 'ew' ? BOUNDS.n1 : BOUNDS.e1, (id === 'ew' ? w.n : w.e) + w.r)} step={w.r > 200 ? 1 : 0.1} value={[s[id].pos]} onValueChange={([pos]) => st.section(id, { pos })} /></Row>}
+    {s[id].on && <Row label={name} value={`${s[id].pos} km ${REGION.grid}`}><Slider size="1" aria-label={name} min={Math.max(id === 'ew' ? BOUNDS.n0 : BOUNDS.e0, (id === 'ew' ? w.n : w.e) - w.r)} max={Math.min(id === 'ew' ? BOUNDS.n1 : BOUNDS.e1, (id === 'ew' ? w.n : w.e) + w.r)} step={w.r > 200 ? 1 : 0.1} value={[s[id].pos]} onValueChange={([pos]) => st.section(id, { pos })} /></Row>}
   </div>
   const open = (Object.keys(s) as SectionId[]).filter(k => s[k].on)
   return <>
@@ -112,19 +113,22 @@ const Box = ({ cls, title, onClose, children }: { cls: string; title: string; on
 export function App() {
   const st = useStore(), phone = usePhone(), [tab, setTab] = useState('layers')
   useEffect(() => { try { localStorage.setItem('theme', st.theme) } catch { /* private mode */ } }, [st.theme])
+  useEffect(() => { document.title = `Subsurface: ${REGION.name}` }, [])
   const go = (p: Panel) => st.set({ panel: st.panel === p ? null : p, profile: null })
   const profile = st.profile && st.sections[st.profile].on ? st.profile : null
-  const nav: [Exclude<Panel, null>, string, ReactNode][] = [['layers', 'Layers', <LayersIcon />], ['section', 'Sections', <RulerSquareIcon />], ['legend', 'Legend', <BarChartIcon />], ['view', 'View', <MixerHorizontalIcon />]]
+  const nav = ([['layers', 'Layers', <LayersIcon />], ['section', 'Sections', <RulerSquareIcon />], ['legend', 'Legend', <BarChartIcon />], ['view', 'View', <MixerHorizontalIcon />]] as [Exclude<Panel, null>, string, ReactNode][]).filter(n => !IS_WORLD || n[0] !== 'section')   // the world map is too wide for sections
   return <Theme appearance={st.theme} accentColor="gray" grayColor="slate" radius="medium">
     <div className="stage"><Scene /></div><LabelHost />
-    <div className="top"><Heading as="h1" size="4">Subsurface NZ</Heading>
+    <div className="top"><Flex align="center" gap="3"><Heading as="h1" size="4">Subsurface</Heading>
+      <Select.Root value={REGION_ID} onValueChange={v => openRegion(v as RegionId)}><Select.Trigger variant="surface" aria-label="Region" />
+        <Select.Content position="popper">{(Object.keys(REGIONS) as RegionId[]).map(k => <Select.Item key={k} value={k}>{REGIONS[k].name}</Select.Item>)}</Select.Content></Select.Root></Flex>
       <Tooltip content={st.theme === 'dark' ? 'Light mode' : 'Dark mode'}><IconButton variant="ghost" color="gray" size="3" mr="1" aria-label="Switch between light and dark" onClick={() => st.set({ theme: st.theme === 'dark' ? 'light' : 'dark' })}>{st.theme === 'dark' ? <SunIcon /> : <MoonIcon />}</IconButton></Tooltip></div>
     <div className={`ve ${profile ? 'up' : ''}`}>{st.ve === 1 ? 'True scale' : `Vertical exaggeration ${st.ve}×`}</div>
-    {!st.drawing && (st.layers.sim.on ? <SimBar /> : st.layers.past.on && <PastBar />)}
+    {!st.drawing && (st.layers.sim?.on ? <SimBar /> : st.layers.past?.on && <PastBar />)}
     {st.drawing && <Flex className="hint panel" direction="row" align="center" gap="3" px="3" py="2" style={{ flexDirection: 'row' }}><Text size="2">Drag across the map to draw a line</Text><Button size="1" variant="soft" color="gray" onClick={() => st.set({ drawing: false })}>Cancel</Button></Flex>}
     {!phone && <>
-      <section className="panel left" aria-label="Controls"><div style={{ padding: '14px 16px 8px' }}><SegmentedControl.Root size="2" value={tab} onValueChange={setTab} style={{ width: '100%' }}>
-        <SegmentedControl.Item value="layers">Layers</SegmentedControl.Item><SegmentedControl.Item value="section">Sections</SegmentedControl.Item></SegmentedControl.Root></div>
+      <section className="panel left" aria-label="Controls">{IS_WORLD ? <div style={{ height: 12 }} /> : <div style={{ padding: '14px 16px 8px' }}><SegmentedControl.Root size="2" value={tab} onValueChange={setTab} style={{ width: '100%' }}>
+        <SegmentedControl.Item value="layers">Layers</SegmentedControl.Item><SegmentedControl.Item value="section">Sections</SegmentedControl.Item></SegmentedControl.Root></div>}
         <div className="body">{tab === 'layers' ? <LayersPanel /> : <SectionPanel />}</div>
         <div style={{ padding: '4px 16px 10px', borderTop: '1px solid var(--gray-a4)' }}><ViewPanel /></div></section>
       <Box cls={`right ${profile ? 'short' : ''}`} title="Legend"><Legend /></Box></>}

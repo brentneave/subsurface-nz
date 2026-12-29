@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { layerById } from './catalog'
 import { loadBin, loadJson } from './data'
 import { toX, toZ } from './geo'
 
@@ -51,8 +52,10 @@ export class SlipState {
   }
 }
 
-export const FLASH = 100          // years a rupture stays highlighted
+/** Magnitudes of interest for this region's simulation, and how long a rupture stays highlighted. */
+export const PLAY = layerById('sim')?.play ?? { large: 7.5, jump: 8, flash: 100 }
+export const FLASH = PLAY.flash   // years
 export const FLASH_COLOR: [number, number, number] = [232, 72, 255]   // away from both the slip and the velocity scales
-export const YEARS_PER_SECOND = 100
+export const YEARS_PER_SECOND = PLAY.flash
 /** Kept apart from the main store: it changes on every frame while playing. */
-export const useTime = create<{ year: number; past: number; playing: boolean; sim: Sim | null }>(() => ({ year: 2500, past: 0, playing: false, sim: null }))
+export const useTime = create<{ year: number; past: number; playing: boolean; sim: Sim | null }>(() => ({ year: 25 * PLAY.flash, past: 0, playing: false, sim: null }))

@@ -1,4 +1,6 @@
 import type { Ramp } from './colors'
+import { REGION_LAYERS } from './catalog-regions'
+import { REGION_ID, type RegionId } from './regions'
 
 export interface Info {
   what: string; source: string; date: string; resolution: string; processing: string
@@ -6,9 +8,12 @@ export interface Info {
 }
 export interface Scale { label: string; unit: string; ramp: Ramp; min: number; max: number; ticks: number[]; log?: boolean; trim?: [number, number]; none?: string }
 export interface Layer {
+  region?: RegionId       // New Zealand when absent. Ids repeat between regions, since one region is loaded at a time
   id: string; name: string; group: string; kind: 'terrain' | 'data' | 'time'; on: boolean; opacity: number
   rank: number            // finer datasets draw over coarser ones on sections
   simulation?: string     // folder of simulated ruptures, played on the time bar
+  play?: { large: number; jump: number; flash: number }   // simulation: magnitudes to report and to jump to, and years a rupture stays highlighted
+  trace?: boolean         // also draw the top edge of each surface as a line
   mesh?: string; volume?: string; slice?: number   // slice: starting depth of the horizontal slice, km
   scale?: Scale; units?: string[]
   local?: boolean         // small area: loaded and shown only when zoomed in
@@ -16,7 +21,7 @@ export interface Layer {
   info: Info
 }
 const CC4 = 'https://creativecommons.org/licenses/by/4.0/'
-export const LAYERS: Layer[] = [
+const NZ_LAYERS: Layer[] = [
   {
     id: 'terrain', name: 'Land and sea floor', group: 'Surface', kind: 'terrain', on: true, opacity: 0.3, rank: 0,
     info: {
@@ -74,7 +79,7 @@ export const LAYERS: Layer[] = [
     },
   },
   {
-    id: 'sim', name: 'Simulated earthquakes', group: 'Through time', kind: 'time', on: false, opacity: 0.8, rank: 3, simulation: 'simulation',
+    id: 'sim', name: 'Simulated earthquakes', group: 'Through time', kind: 'time', on: false, opacity: 0.8, rank: 3, simulation: 'simulation', play: { large: 7.5, jump: 8, flash: 100 },
     scale: { label: 'Slip built up since year 0', unit: 'm', ramp: 'lajolla', min: 1, max: 400, ticks: [1, 10, 100, 400], log: true, trim: [0.3, 0.97], none: 'No rupture yet' },
     home: { e: 1720, n: 5420, size: 420, depth: 30, ve: 2 },
     info: {
@@ -119,6 +124,7 @@ export const LAYERS: Layer[] = [
     },
   },
 ]
-export const layerById = (id: string) => LAYERS.find(l => l.id === id)!
+export const LAYERS: Layer[] = [...NZ_LAYERS, ...REGION_LAYERS].filter(l => (l.region ?? 'nz') === REGION_ID)
+export const layerById = (id: string) => LAYERS.find(l => l.id === id)
 /** Whether a layer is switched on and large enough on screen to be drawn. */
 export const isVisible = (l: Layer, on: boolean, viewRadiusKm: number) => on && (!l.local || viewRadiusKm < 260)

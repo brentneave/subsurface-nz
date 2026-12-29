@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { SectionId, SectionState, Win } from './geo'
+import { CENTRE, SIZE, type SectionId, type SectionState, type Win } from './geo'
+import { REGION } from './regions'
 import type { Terrain } from './data'
 import { LAYERS } from './catalog'
 
@@ -20,10 +21,10 @@ interface S {
 }
 const saved = (() => { try { return localStorage.getItem('theme') } catch { return null } })()
 export const useStore = create<S>(set => ({
-  theme: saved === 'light' ? 'light' : 'dark', ve: 4, depth: 100, cut: true, win: { e: 1650, n: 5350, r: 1000 },
+  theme: saved === 'light' ? 'light' : 'dark', ve: REGION.home?.ve ?? 4, depth: REGION.home?.depth || 100, cut: true, win: { ...CENTRE, r: 1000 * SIZE },
   layers: Object.fromEntries(LAYERS.map(l => [l.id, { on: l.on, opacity: l.opacity, depth: l.slice ?? 0, slice: l.slice != null }])),
   sections: {
-    ew: { on: true, pos: 5180, pts: [] }, ns: { on: false, pos: 1780, pts: [] }, line: { on: false, pos: 0, pts: [] },
+    ew: { on: !REGION.home, pos: REGION.home?.n ?? 5180, pts: [] }, ns: { on: false, pos: REGION.home?.e ?? 1780, pts: [] }, line: { on: false, pos: 0, pts: [] },
   },
   profile: null, drawing: false, panel: null, info: null, terrain: null, busy: {}, fly: null,
   set: p => set(p),

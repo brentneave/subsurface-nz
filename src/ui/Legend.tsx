@@ -24,8 +24,9 @@ export function Legend() {
     <Flex align="center" justify="between" mb="1"><Text size="2" weight="medium">{l.name}</Text>
       <IconButton variant="ghost" color="gray" size="2" aria-label={`About ${l.name} (legend)`} onClick={() => set({ info: { id: l.id } })}><InfoCircledIcon /></IconButton></Flex>
     {l.scale && <Ramp l={l} />}
-    {l.id === 'past' && <><Swatch c={css(QUAKE)} t="Earthquake, magnitude 7 or more" /><Swatch c={css(ERUPTION)} t="Eruption" /></>}
-    {l.simulation && <Swatch c={css(FLASH_COLOR)} t={`Ruptured in the last ${FLASH} years`} />}
+    {l.id === 'past' && (l.region ? <Swatch c={css(QUAKE)} t="Dated earthquake" /> : <><Swatch c={css(QUAKE)} t="Earthquake, magnitude 7 or more" /><Swatch c={css(ERUPTION)} t="Eruption" /></>)}
+    {l.mesh && !l.scale && !l.units && <Swatch c={css(NONE)} t="Slip rate not given" />}
+    {l.simulation && <Swatch c={css(FLASH_COLOR)} t={`Ruptured in the last ${FLASH} model years`} />}
     {l.units?.map((u, i) => <Swatch key={u} c={css(unitColor(l, i))} t={u} />)}
     {l.kind === 'terrain' && <>
       <Text size="1" color="gray" as="div" mb="1">Elevation (m)</Text>

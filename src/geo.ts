@@ -1,11 +1,16 @@
 import type { Terrain } from './data'
+import { REGION } from './regions'
 
-// Scene units are kilometres. x = east, y = up, z = south, relative to this NZTM origin.
-export const E0 = 1650, N0 = 5500
+// Scene units are kilometres. x = east, y = up, z = south, relative to an origin in the region's own projection.
+const [e0, e1, n0, n1] = REGION.bounds
+export const BOUNDS = { e0, e1, n0, n1 }
+export const CENTRE = { e: (e0 + e1) / 2, n: (n0 + n1) / 2 }
+export const [E0, N0] = REGION.origin ?? [CENTRE.e, CENTRE.n]
+/** Size of the map compared with New Zealand's, for camera limits and offsets. */
+export const SIZE = Math.max((e1 - e0) / 1500, (n1 - n0) / 1900)
 export const toX = (eKm: number) => eKm - E0
 export const toZ = (nKm: number) => N0 - nKm
-export const BOUNDS = { e0: 900, e1: 2400, n0: 4400, n1: 6300 }
-export type P2 = [number, number] // NZTM easting, northing in km
+export type P2 = [number, number] // easting, northing in km
 export type SectionId = 'ew' | 'ns' | 'line'
 export const SECTION_NAMES: Record<SectionId, string> = { ew: 'East–west', ns: 'North–south', line: 'Drawn line' }
 
@@ -55,9 +60,10 @@ export function niceStep(range: number, target: number) {
 }
 export const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : String(+v.toFixed(2)))
 
-/** Terrain elevation in km (1 km grid). */
+export const OFF_MAP = -12000   // heights below this mark points outside the world map
+/** Terrain elevation in km. */
 export function elevation(t: Terrain, e: number, n: number) {
-  const x = Math.max(0, Math.min(t.mid.nx - 1.001, e - BOUNDS.e0)), y = Math.max(0, Math.min(t.mid.ny - 1.001, n - BOUNDS.n0))
-  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, a = t.mid.data, w = t.mid.nx
-  return ((a[j * w + i] * (1 - fx) + a[j * w + i + 1] * fx) * (1 - fy) + (a[(j + 1) * w + i] * (1 - fx) + a[(j + 1) * w + i + 1] * fx) * fy) / 1000
+  const x = Math.max(0, Math.min(t.mid.nx - 1.001, (e - BOUNDS.e0) / t.mid.step)), y = Math.max(0, Math.min(t.mid.ny - 1.001, (n - BOUNDS.n0) / t.mid.step))
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, w = t.mid.nx, a = (k: number) => t.mid.data[k] < OFF_MAP ? 0 : t.mid.data[k]
+  return ((a(j * w + i) * (1 - fx) + a(j * w + i + 1) * fx) * (1 - fy) + (a((j + 1) * w + i) * (1 - fx) + a((j + 1) * w + i + 1) * fx) * fy) / 1000
 }

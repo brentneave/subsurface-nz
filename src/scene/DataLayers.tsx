@@ -3,10 +3,14 @@ import * as THREE from 'three'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { isVisible, LAYERS, type Layer } from '../catalog'
 import { faultColor, unitColor, volumeLut } from '../colors'
-import { loadMesh, loadVolume, sample, type Mesh, type Volume } from '../data'
+import { loadMesh, loadVolume, sample, type Mesh, type Part, type Volume } from '../data'
 import { E0, N0, fmt, toX, toZ, type P2, type SectionId } from '../geo'
 import { useStore } from '../store'
 import { cutGlsl, cutU, isCut } from './cut'
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
+import { REGION } from '../regions'
 
 export const layerMesh = (l: Layer) => loadMesh(l.mesh!)
 export const layerVolume = (l: Layer) => l.volume ? loadVolume(l.volume + '.json', l.volume + '.bin')
@@ -76,7 +80,7 @@ function useVolumeMaterial(l: Layer, v: Volume | null, cuts: boolean) {
 
 export function reading(l: Layer, value: number, e: number, n: number, y: number) {
   const what = l.units ? l.units[value - 1] : `${l.scale!.label} ${value.toFixed(1)} ${l.scale!.unit}`
-  return `${what}, ${y >= 0 ? `${fmt(+y.toFixed(2))} km above` : `${fmt(+(-y).toFixed(y > -10 ? 2 : 1))} km below`} sea level, at NZTM ${Math.round(e)} km E, ${Math.round(n)} km N`
+  return `${what}, ${y >= 0 ? `${fmt(+y.toFixed(2))} km above` : `${fmt(+(-y).toFixed(y > -10 ? 2 : 1))} km below`} sea level, at ${REGION.grid} ${Math.round(e)} km E, ${Math.round(n)} km N`
 }
 const tap = (e: ThreeEvent<MouseEvent>) => e.delta < 6 && !useStore.getState().drawing
 function pickVolume(l: Layer, v: Volume, e: ThreeEvent<MouseEvent>, cuts: boolean) {
@@ -109,6 +113,32 @@ function DepthSlice({ l }: { l: Layer }) {
   return <mesh geometry={geo} material={mat} renderOrder={10 + l.rank} onClick={e => pickVolume(l, v, e, true)} />
 }
 
+const titled = (n: string) => /fault|zone|boundary|thrust|ridge|trench/i.test(n) ? n : `${n} fault`
+const describe = (p: Part) => {
+  const range = p.lo != null || p.hi != null ? ` (${p.lo ?? 0}–${p.hi ?? '?'})` : ''
+  return [titled(p.name), p.sense, p.slip ? `${p.cat === 'Bird 2003' ? 'plate motion' : 'slip rate'} ${p.slip} mm/yr${range}` : 'slip rate not given', p.dip ? `dip ${p.dip}°` : null, p.cat ? `source ${p.cat}` : null].filter(Boolean).join(', ')
+}
+
+/** Top edges of the surfaces as lines of constant width. The first half of each part's vertices is its trace. */
+function Traces({ l, m }: { l: Layer; m: Mesh }) {
+  const { invalidate, raycaster } = useThree(), opacity = useStore(s => s.layers[l.id].opacity)
+  const [obj, owner] = useMemo(() => {
+    const pos: number[] = [], col: number[] = [], own: number[] = []
+    m.parts.forEach((p, k) => {
+      const c = faultColor(l, p).map(v => v / 255)
+      for (let i = p.v[0]; i < p.v[0] + p.v[1] / 2 - 1; i++) { pos.push(...m.pos.subarray(i * 3, i * 3 + 6)); col.push(...c, ...c); own.push(k) }
+    })
+    const g = new LineSegmentsGeometry(); g.setPositions(pos); g.setColors(col)
+    const o = new LineSegments2(g, new LineMaterial({ vertexColors: true, linewidth: 1.6, transparent: true, depthTest: false }))
+    o.renderOrder = 80; o.frustumCulled = false
+    return [o, own]
+  }, [m])
+  useEffect(() => { raycaster.params.Line2 = { threshold: 10 }; invalidate(); return () => { obj.geometry.dispose(); obj.material.dispose() } }, [obj])
+  obj.material.opacity = Math.min(1, opacity * 1.6)
+  const click = (e: ThreeEvent<MouseEvent>) => { if (!tap(e)) return; e.stopPropagation(); useStore.getState().set({ info: { id: l.id, reading: describe(m.parts[owner[e.faceIndex!]]) } }) }
+  return <primitive object={obj} onClick={click} />
+}
+
 const meshVert = 'attribute vec3 tint; varying vec3 vTint; varying vec3 vMap; varying vec3 vView; void main(){ vTint = tint; vMap = position; vec4 p = modelViewMatrix * vec4(position,1.); vView = p.xyz; gl_Position = projectionMatrix * p; }'
 const meshFrag = /* glsl */`
 precision highp float; varying vec3 vTint, vMap, vView; uniform float uOpacity, uCuts;
@@ -135,10 +165,10 @@ function MeshLayer({ l }: { l: Layer }) {
     e.stopPropagation()
     const p = m.parts[m.part[e.face!.a]], y = e.point.y / useStore.getState().ve
     const text = solid ? reading(l, m.part[e.face!.a] + 1, e.point.x + E0, N0 - e.point.z, y)
-      : [`${p.name} fault`, p.sense, p.slip ? `slip rate ${p.slip} mm/yr (${p.lo ?? 0}–${p.hi ?? '?'})` : 'slip rate not given', p.dip ? `dip ${p.dip}°` : null].filter(Boolean).join(', ')
+      : describe(p)
     useStore.getState().set({ info: { id: l.id, reading: text } })
   }
-  return <mesh geometry={geo} material={mat} renderOrder={5 + l.rank} onClick={click} />
+  return <><mesh geometry={geo} material={mat} renderOrder={5 + l.rank} onClick={click} />{l.trace && <Traces l={l} m={m} />}</>
 }
 
 /** Lines where a mesh crosses the vertical planes under a path. Returns [distance, y, distance, y, part]... */

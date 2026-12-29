@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BOUNDS, toX, toZ } from './geo'
+import { REGION, REGION_ID } from './regions'
 
 export interface Grid { data: Int16Array; nx: number; ny: number; e0: number; n0: number; step: number } // km
 export interface Terrain { coarse: Grid; mid: Grid }
@@ -30,17 +31,17 @@ function undelta(buf: ArrayBuffer, nx: number, off = 0, len?: number) {
   for (let i = 0; i < a.length; i++) if (i % nx) a[i] += a[i - 1]
   return a
 }
-const { e0, n0 } = BOUNDS
+const { e0, n0 } = BOUNDS, dir = (REGION_ID === 'nz' ? '' : REGION_ID + '/') + 'terrain/'
 export const TILES = { nx: (BOUNDS.e1 - e0) / 100, ny: (BOUNDS.n1 - n0) / 100 }
 const grid = (step: number) => ({ nx: (BOUNDS.e1 - e0) / step + 1, ny: (BOUNDS.n1 - n0) / step + 1, e0, n0, step })
-export const loadCoarse = async (): Promise<Grid> => { const g = grid(4); return { ...g, data: undelta(await loadBin('terrain/coarse.bin'), g.nx) } }
-export const loadMid = async (): Promise<Grid> => { const g = grid(1); return { ...g, data: undelta(await loadBin('terrain/mid.bin'), g.nx) } }
+export const loadCoarse = async (): Promise<Grid> => { const g = grid(REGION.coarse); return { ...g, data: undelta(await loadBin(dir + 'coarse.bin'), g.nx) } }
+export const loadMid = async (): Promise<Grid> => { const g = grid(REGION.mid); return { ...g, data: undelta(await loadBin(dir + 'mid.bin'), g.nx) } }
 export const loadTile = async (i: number, j: number): Promise<Grid> =>
-  ({ data: undelta(await loadBin(`terrain/fine_${i >> 2}_${j >> 2}.bin`), 201, ((j & 3) * 4 + (i & 3)) * 201 * 201 * 2, 201 * 201), nx: 201, ny: 201, e0: e0 + i * 100, n0: n0 + j * 100, step: 0.5 })
+  ({ data: undelta(await loadBin(`${dir}fine_${i >> 2}_${j >> 2}.bin`), 201, ((j & 3) * 4 + (i & 3)) * 201 * 201 * 2, 201 * 201), nx: 201, ny: 201, e0: e0 + i * 100, n0: n0 + j * 100, step: 0.5 })
 
 /** Regular voxel grid, value 0 = no data. Elevations z run downwards and may be unevenly spaced. */
 export interface Volume { data: Uint8Array; nx: number; ny: number; z: number[]; e0: number; n0: number; dx: number; dy: number; vmin: number; vmax: number; units?: string[] }
-export interface Part { name: string; v: [number, number]; t: [number, number]; slip?: number | null; lo?: number | null; hi?: number | null; sense?: string | null; dip?: number | null }
+export interface Part { name: string; v: [number, number]; t: [number, number]; slip?: number | null; lo?: number | null; hi?: number | null; sense?: string | null; dip?: number | null; cat?: string }
 export interface Mesh { pos: Float32Array; idx: Uint32Array; part: Uint16Array; parts: Part[]; lo: number[]; hi: number[]; vox?: Omit<Volume, 'data'> }
 
 export const loadVolume = (meta: string, bin: string, pick?: (m: any) => any) => once<Volume>('vol:' + bin, async () => {

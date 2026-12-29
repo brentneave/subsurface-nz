@@ -75,6 +75,15 @@ const scenes = {
     for (let y = 230; y < 480 && !hit; y += 14) for (let x = 60; x < 340 && !hit; x += 40) { await p.touchscreen.tap(x, y); await p.waitForTimeout(60); if (await p.getByRole('dialog').count()) { const d = await p.getByRole('dialog').innerText(); if (/(earthquake, magnitude|eruption,) /.test(d)) hit = d; else { await p.getByRole('button', { name: 'Close', exact: true }).tap(); await p.waitForTimeout(250) } } }
     if (!hit) throw new Error('tapping a mark opened nothing'); console.log('tap:', hit.split('\n').filter(Boolean)[2]); await s('tap')
   }],
+  // Every other region opens from its link, shows its faults and plays its time layer.
+  regions: [{ viewport: { width: 1400, height: 860 } }, async (p, s) => {
+    for (const [id, name, sw, want] of [['california', 'California', 'Simulated', /Last large quake: magnitude/], ['spain', 'Southeast Spain', 'Simulated', /Last large quake: magnitude/], ['italy', 'Central Italy', 'Simulated', /Last large quake: magnitude/], ['world', 'World', 'Dated', /earthquake/]]) {
+      await p.goto(url + '?region=' + id); await wait(p); if (!(await p.getByRole('combobox', { name: 'Region' }).innerText()).includes(name)) throw new Error('wrong region: ' + id)
+      await p.getByRole('switch', { name: 'Show ' + sw }).click(); const next = p.getByRole('button', { name: 'Go to the next' }); await next.click(); await wait(p)
+      const t = await p.locator('.time').innerText(); console.log(id + ':', t.split('\n').join(' | ')); if (!want.test(t)) throw new Error('nothing happened in ' + id); await s(id)
+    }
+    await p.getByRole('combobox', { name: 'Region' }).click(); await p.getByRole('option', { name: 'New Zealand' }).click(); await wait(p); if (p.url().includes('region=')) throw new Error('did not return to New Zealand')
+  }],
   phonetime: [{ ...devices['iPhone 13'], defaultBrowserType: undefined }, async (p, s) => {
     await p.getByRole('button', { name: 'Layers' }).tap(); await p.getByRole('switch', { name: 'Show Simulated earthquakes' }).tap(); await s('sheet'); await p.getByRole('button', { name: 'Close Layers' }).tap(); await wait(p); await s('bar')
   }],

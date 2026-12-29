@@ -46,4 +46,4 @@ def main():
         print(f"{name}: here {H[j,i]:.0f} m; highest within 4 km {w.max():.0f} m, offset ({(di-8)*.5},{(dj-8)*.5}) km")
 
 
-main()
+if __name__ == "__main__": main()
