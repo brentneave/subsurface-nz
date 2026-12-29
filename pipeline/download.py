@@ -17,6 +17,8 @@ BROWSER = {
 }
 GEBCO = "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2026/ice_surface_elevation/geotiff/gebco_2026_geotiff.zip?download=1"
 
+RSQSIM = "https://zenodo.org/records/15734819/files/whole_anz_rsqsim.zip"
+
 
 class HttpFile(io.RawIOBase):
     """Seekable view of a remote file, so single members of a large zip can be read."""
@@ -56,9 +58,22 @@ def gebco(part):
     tmp.rename(out); print("saved", out)
 
 
+def rsqsim(name):
+    """One member of the 1.9 GB simulation archive; simulation.py needs five of them, about 430 MB compressed."""
+    out = RAW / "rsqsim" / name
+    if out.exists(): return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(io.BufferedReader(HttpFile(RSQSIM), 8 << 20)) as z:
+        tmp = out.with_suffix(".part")
+        with z.open("whole_anz_rsqsim/" + name) as a, open(tmp, "wb") as b: shutil.copyfileobj(a, b, 8 << 20)
+    tmp.rename(out); print("saved", out)
+
+
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as p:
         list(p.map(save, FILES.items())); list(p.map(gebco, ["w90.0_e180.0", "w-180.0_e-90.0"]))
+    with ThreadPoolExecutor(5) as p:
+        list(p.map(rsqsim, ["whole_nz_faults_2500_tapered_slip.flt", *(f"whole_nz_catalogue_{k}" for k in ("catalogue.csv", "events.npy", "patches.npy", "slip.npy"))]))
     missing = {k: u for k, u in BROWSER.items() if not (RAW / k).exists()}
     for k, u in missing.items(): print(f"Download in a browser:\n  {u}\n  and save as {RAW / k}")
     if missing: sys.exit(1)

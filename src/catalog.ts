@@ -6,8 +6,9 @@ export interface Info {
 }
 export interface Scale { label: string; unit: string; ramp: Ramp; min: number; max: number; ticks: number[]; log?: boolean; trim?: [number, number]; none?: string }
 export interface Layer {
-  id: string; name: string; group: string; kind: 'terrain' | 'data'; on: boolean; opacity: number
+  id: string; name: string; group: string; kind: 'terrain' | 'data' | 'simulation'; on: boolean; opacity: number
   rank: number            // finer datasets draw over coarser ones on sections
+  simulation?: string     // folder of simulated ruptures, played on the time bar
   mesh?: string; volume?: string; slice?: number   // slice: starting depth of the horizontal slice, km
   scale?: Scale; units?: string[]
   local?: boolean         // small area: loaded and shown only when zoomed in
@@ -57,6 +58,21 @@ export const LAYERS: Layer[] = [
       licence: 'CC BY 4.0', licenceUrl: CC4,
       attribution: '(C) GNS Science. Seebeck H, Van Dissen R, Litchfield N, et al. 2022. New Zealand Community Fault Model – version 1.0. Lower Hutt (NZ): GNS Science. 96 p. (GNS Science report; 2021/57). doi:10.21420/GA7S-BS61. Modified: simplified.',
       url: 'https://www.gns.cri.nz/data-and-resources/new-zealand-community-fault-model/',
+    },
+  },
+  {
+    id: 'sim', name: 'Simulated earthquakes', group: 'Through time', kind: 'simulation', on: false, opacity: 0.8, rank: 3, simulation: 'simulation',
+    scale: { label: 'Slip built up since year 0', unit: 'm', ramp: 'lajolla', min: 1, max: 400, ticks: [1, 10, 100, 400], log: true, trim: [0.3, 0.97], none: 'No rupture yet' },
+    home: { e: 1720, n: 5420, size: 420, depth: 30, ve: 2 },
+    info: {
+      what: 'How New Zealand’s faults could rupture over 10,000 years, from a physics-based computer model. Each simulated earthquake of magnitude 7 or more lights up the part of the fault that moved. It shows how the faults can behave, not when any fault will break.',
+      source: 'An RSQSim synthetic earthquake catalogue for Aotearoa New Zealand, based on the New Zealand Community Fault Model.', date: 'Published 25 June 2025',
+      resolution: '258,900 triangular fault patches, mostly 1–3 km across. Years are model years and do not match calendar dates.',
+      processing: 'Years 50,000 to 60,000 of the 100,000-year run, so the start-up of the model is left out. Limited to earthquakes of magnitude 7 or more and to patches inside this map. Slip rounded to the nearest 15 cm. Fault names matched to the Community Fault Model.',
+      limitations: 'A model, not a record or a forecast. Smaller earthquakes and slow slip are left out, so the slip shown is a little below the long-term total. Large subduction earthquakes can continue north of the map. The dataset does not yet have a published description of its methods. In the full run the southern Alpine Fault ruptures about every 260 years at Hokuri Creek, where the geological record gives 291 ± 23 years.',
+      licence: 'CC BY 4.0', licenceUrl: CC4,
+      attribution: 'Howell, A., Penney, C., McLennan, T., Seebeck, H., Liao, Y.-W. M., Williams, C., Fry, B., Nicol, A. (2025). An RSQSim Synthetic Earthquake Catalogue for Aotearoa New Zealand based on the New Zealand Community Fault Model. Zenodo. doi:10.5281/zenodo.15734819. Modified: 10,000-year window, magnitude 7 and above, clipped and rounded.',
+      url: 'https://zenodo.org/records/15734819',
     },
   },
   {

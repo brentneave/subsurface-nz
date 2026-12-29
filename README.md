@@ -5,14 +5,14 @@ Interactive 3D web map of open subsurface data beneath New Zealand. React, TypeS
 ```sh
 npm ci && npm run dev          # viewer
 
-# Rebuild public/data (about 2 GB of downloads)
+# Rebuild public/data (about 2.5 GB of downloads)
 pip install -r pipeline/requirements.txt
 cd pipeline
 python download.py             # lists two GNS files to download in a browser
-python terrain.py && python velocity.py && python faults.py && python geology.py && python colormaps.py
+python terrain.py && python velocity.py && python faults.py && python simulation.py && python geology.py && python colormaps.py
 python check_meshes.py         # distance between original and simplified surfaces
 
-# Browser checks: screenshots, tapping data, dragging a section
+# Browser checks: screenshots, tapping data, dragging a section, playing the simulation
 npm run build && npx vite preview --port 4179 &
 node tests/shots.cjs           # needs Playwright
 ```

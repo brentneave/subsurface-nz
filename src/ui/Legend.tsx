@@ -2,6 +2,7 @@ import { Flex, IconButton, Text } from '@radix-ui/themes'
 import { InfoCircledIcon } from '@radix-ui/react-icons'
 import { isVisible, LAYERS, type Layer } from '../catalog'
 import { css, NONE, ramp, scaleT, unitColor } from '../colors'
+import { FLASH, FLASH_COLOR } from '../simulation'
 import { useStore } from '../store'
 
 const Ramp = ({ l }: { l: Layer }) => {
@@ -22,6 +23,7 @@ export function Legend() {
     <Flex align="center" justify="between" mb="1"><Text size="2" weight="medium">{l.name}</Text>
       <IconButton variant="ghost" color="gray" size="2" aria-label={`About ${l.name} (legend)`} onClick={() => set({ info: { id: l.id } })}><InfoCircledIcon /></IconButton></Flex>
     {l.scale && <Ramp l={l} />}
+    {l.simulation && <Swatch c={css(FLASH_COLOR)} t={`Ruptured in the last ${FLASH} years`} />}
     {l.units?.map((u, i) => <Swatch key={u} c={css(unitColor(l, i))} t={u} />)}
     {l.kind === 'terrain' && <>
       <Text size="1" color="gray" as="div" mb="1">Elevation (m)</Text>
