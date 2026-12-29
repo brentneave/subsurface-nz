@@ -55,4 +55,4 @@ export const FLASH = 100          // years a rupture stays highlighted
 export const FLASH_COLOR: [number, number, number] = [232, 72, 255]   // away from both the slip and the velocity scales
 export const YEARS_PER_SECOND = 100
 /** Kept apart from the main store: it changes on every frame while playing. */
-export const useTime = create<{ year: number; playing: boolean; sim: Sim | null }>(() => ({ year: 2500, playing: false, sim: null }))
+export const useTime = create<{ year: number; past: number; playing: boolean; sim: Sim | null }>(() => ({ year: 2500, past: 0, playing: false, sim: null }))

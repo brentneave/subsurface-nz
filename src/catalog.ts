@@ -6,7 +6,7 @@ export interface Info {
 }
 export interface Scale { label: string; unit: string; ramp: Ramp; min: number; max: number; ticks: number[]; log?: boolean; trim?: [number, number]; none?: string }
 export interface Layer {
-  id: string; name: string; group: string; kind: 'terrain' | 'data' | 'simulation'; on: boolean; opacity: number
+  id: string; name: string; group: string; kind: 'terrain' | 'data' | 'time'; on: boolean; opacity: number
   rank: number            // finer datasets draw over coarser ones on sections
   simulation?: string     // folder of simulated ruptures, played on the time bar
   mesh?: string; volume?: string; slice?: number   // slice: starting depth of the horizontal slice, km
@@ -61,7 +61,20 @@ export const LAYERS: Layer[] = [
     },
   },
   {
-    id: 'sim', name: 'Simulated earthquakes', group: 'Through time', kind: 'simulation', on: false, opacity: 0.8, rank: 3, simulation: 'simulation',
+    id: 'past', name: 'Past quakes and eruptions', group: 'Through time', kind: 'time', on: false, opacity: 1, rank: 3,
+    info: {
+      what: 'Large earthquakes recorded since 1848, and well-dated eruptions over the past 20,000 years. Marks swell when an event happens, then stay as fainter marks. Balls are earthquakes, larger for greater magnitude. Cones are eruptions.',
+      source: 'Earthquakes: the list of earthquakes in New Zealand on Wikipedia. Eruptions: ages from Lowe and others (2013), with Tūhua from Hopkins and others (2021).', date: 'Compiled 29 December 2026',
+      resolution: '31 earthquakes of magnitude 7 or more and 20 eruptions. Eruption ages carry a 95% range of 10 to 462 years.',
+      processing: 'Moment magnitudes used where the list gives them. Positions converted to NZTM2000 and drawn at the surface, not at depth. The slider is not evenly spaced: time slows towards today.',
+      limitations: 'Earthquakes before 1848 are not shown, so the empty years are not quiet years. Older positions can be tens of kilometres out. Only widespread, well-dated ash layers are included, so many smaller eruptions are missing. Cone size does not show eruption size.',
+      licence: 'Facts compiled from the sources named; Wikipedia text is CC BY-SA 4.0', licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      attribution: 'Wikipedia contributors, List of earthquakes in New Zealand. Lowe DJ and others (2013), Quaternary Science Reviews, doi:10.1016/j.quascirev.2012.11.022. Hopkins JL and others (2021), Geochronology 3, 465–504, doi:10.5194/gchron-3-465-2021.',
+      url: 'https://en.wikipedia.org/wiki/List_of_earthquakes_in_New_Zealand',
+    },
+  },
+  {
+    id: 'sim', name: 'Simulated earthquakes', group: 'Through time', kind: 'time', on: false, opacity: 0.8, rank: 3, simulation: 'simulation',
     scale: { label: 'Slip built up since year 0', unit: 'm', ramp: 'lajolla', min: 1, max: 400, ticks: [1, 10, 100, 400], log: true, trim: [0.3, 0.97], none: 'No rupture yet' },
     home: { e: 1720, n: 5420, size: 420, depth: 30, ve: 2 },
     info: {
