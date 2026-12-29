@@ -102,6 +102,9 @@ Zemuhe|Zemuhe Fault
 ZhongweiTongxin|Zhongwei–Tongxin Fault"""
 NAMES = dict(l.split("|") for l in NAMES.splitlines())
 OLDEST = 20_000
+# Ages in the Nicol 2016 tables count back from 2010, not 1950: only then do their three exact ages fall on the
+# Marlborough 1848, Wairarapa 1855 and Edgecumbe 1987 earthquakes.
+FROM_2010 = "_Nicol_2016"
 
 z = zipfile.ZipFile(RAW / "world/QuakeRates-v1.1.0.zip"); root = z.namelist()[0]
 read = lambda p: z.read(root + p).decode("utf-8-sig", "replace")
@@ -137,15 +140,18 @@ if __name__ == "__main__":
         year = who[-1]; who = [w for w in who[:-1] if not w.isdigit() and w not in ("Altyn", "Tagh")][0]
         text = read("data/" + p["filename"].split("/")[-1])
         got = list(oxcal(text, p["events"])) if p["chron_type"] == "OxCal" else list(table(text, p["sigma_level"]))
+        if FROM_2010 in stem: got = [(a - 60, u) for a, u in got]
         sites += 1
         for age, u in got:
             if age <= OLDEST: out.append(dict(kind="quake", age=round(age), pm=round(u), name=NAMES[key], ref=f"{who} and others, {year}", at=[round(float(x), 3) for x in p["location"]]))
     out.sort(key=lambda e: (-e["age"], e["name"]))
     maps = {}
-    for k in ("world", "california"):
+    recorded = {(1950 - e["age"]) for e in json.loads((ROOT / "src/past.json").read_text()) if e["kind"] == "quake"}
+    for k in ("world", "california", "nz"):
         t, (e0, e1, n0, n1), maps[k] = project(k), REGIONS[k]["bounds"], []
         for e in out:
             x, y = (round(v / 1000, 1) for v in t.transform(*e["at"]))
+            if k == "nz" and e["pm"] == 0 and 1950 - e["age"] in recorded: continue   # already in past.json, with a magnitude
             if e0 <= x <= e1 and n0 <= y <= n1: maps[k].append({**e, "at": [x, y]})
     (ROOT / "src/paleo.json").write_text("{\n" + ",\n".join(f'"{k}": [\n' + ",\n".join(json.dumps(e, ensure_ascii=False) for e in v) + "\n]" for k, v in maps.items()) + "\n}\n")
     print({k: (len(v), len({e["name"] for e in v}), sorted({e["name"] for e in v}) if k != "world" else "") for k, v in maps.items()})

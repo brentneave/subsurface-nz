@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import type { Layer } from '../catalog'
 import { SIZE, toX, toZ } from '../geo'
-import { ageAt, at, describe, ERUPTION, EVENTS, PAST_SECONDS, QUAKE, recent, type PastEvent } from '../past'
+import { ageAt, at, colorOf, describe, EVENTS, PAST_SECONDS, recent, type PastEvent } from '../past'
 import { useTime } from '../simulation'
 import { useStore } from '../store'
 import { Label } from './Labels'
@@ -17,7 +17,7 @@ const UNTIL = EVENTS.map((e, i) => e.ref ? EVENTS.slice(i + 1).find(o => o.name 
 /** Cones for eruptions and balls for earthquakes, kept a steady size on screen. They swell when they happen, then stay as faint marks. */
 export function Past({ l }: { l: Layer }) {
   const on = useStore(s => s.layers[l.id].on), ve = useStore(s => s.ve), pos = useTime(s => s.past), { invalidate } = useThree(), group = useRef<THREE.Group>(null)
-  const mats = useMemo(() => EVENTS.map(e => new THREE.MeshBasicMaterial({ color: color(e.kind === 'quake' ? QUAKE : ERUPTION), transparent: true, depthTest: false })), [])
+  const mats = useMemo(() => EVENTS.map(e => new THREE.MeshBasicMaterial({ color: color(colorOf(e)), transparent: true, depthTest: false })), [])
   useEffect(() => () => mats.forEach(m => m.dispose()), [mats])
   useEffect(() => { if (on) return () => useTime.setState({ playing: false }) }, [on])
   useEffect(() => { invalidate() }, [pos, on, ve, invalidate])

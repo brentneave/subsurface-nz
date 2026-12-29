@@ -31,7 +31,7 @@ const past = (region: Layer['region'], count: string, limits: string): Layer => 
     what: 'Earthquakes over the past 20,000 years that geologists have dated, fault by fault, mostly by digging trenches across faults or coring lake and sea-floor mud. Marks swell when an earthquake happens, then stay as fainter marks.',
     source: 'QuakeRates, a collection of published long earthquake records for single faults.', date: 'Version 1.1.0, published 15 January 2024',
     resolution: `${count} Each date carries its published 95% range, from a year or less to several thousand years.`,
-    processing: 'Dates and ranges read following QuakeRates’ own conventions. Ranges are centred on their middle. Each earthquake is drawn at the study site, not at its epicentre. The slider is not evenly spaced: time slows towards today.',
+    processing: 'Dates and ranges read following QuakeRates’ own conventions, except that ages from Nicol and others (2016) are counted back from 2010, which puts their three exactly dated earthquakes on the known 1848, 1855 and 1987 events. Ranges are centred on their middle. Each earthquake is drawn at the study site, not at its epicentre. The slider is not evenly spaced: time slows towards today.',
     limitations: `Only faults with at least five dated earthquakes, a stated position and published dates are included, so most active faults are missing and empty areas are not quiet areas. ${limits}Magnitudes are not given. Neighbouring sites can record the same earthquake, so marks are not a count of earthquakes.`,
     licence: 'CC BY 4.0', licenceUrl: CC4, attribution: `${QUAKERATES} Modified: selected, converted and renamed.`, url: 'https://zenodo.org/records/4131308',
   },
@@ -99,5 +99,5 @@ export const REGION_LAYERS: Layer[] = [
     limitations: 'Coverage is uneven: the database lists gaps including Canada, Madagascar and the Malay Archipelago, so an empty area may only be unmapped. Shapes at depth are simple extensions of the trace, not imaged. About a quarter of the faults have no slip rate and are grey.',
     licence: 'CC BY-SA 4.0', licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', attribution: `${GEM} Modified: simplified and extended to depth. The converted file is shared under the same licence.`, url: 'https://github.com/GEMScienceTools/gem-global-active-faults',
   }, undefined, { group: 'Crust', opacity: 0.6, trace: true, scale: { ...slipRate, max: 100, ticks: [0.1, 1, 10, 100] } }),
-  past('world', '653 earthquakes on 87 faults or fault sections.', ''),
+  past('world', '654 earthquakes on 87 faults or fault sections.', ''),
 ]
